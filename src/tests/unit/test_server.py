@@ -85,6 +85,7 @@ class ServerTests(tornado.testing.AsyncHTTPTestCase):
                 self.get_url("/datastore/ext/ibank/0?client=7"), headers={"If-None-Match": etag}, raise_error=False
             )
         )
+        await asyncio.sleep(0.1)  # let the poll reach the server and wait, or it would simply be answered with the change
         await client.fetch(
             self.get_url("/datastore/mix/chan/6/matrix/fader?client=8"), method="PATCH", body=form(value=0.2), headers=FORM
         )
