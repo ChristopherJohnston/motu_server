@@ -8,6 +8,7 @@ from motu_server.admin import handlers as admin_handlers
 from motu_server.behaviours import DeviceModel
 from motu_server.datastore import Datastore, WriteRejected
 from motu_server.demo import Demo
+from motu_server.meters import Meters
 from motu_server.profiles import default_presets, load_profile
 from motu_server.zeroconf_registration import MotuZeroConfRegistration
 
@@ -31,6 +32,7 @@ class ServerObjects:
     datastore: Datastore = Datastore()
     clients: dict[int, dict] = {}
     demo: Optional[Demo] = None
+    meters: Optional[Meters] = None
     profile: Optional[str] = None
     strict: bool = False
 
@@ -61,13 +63,33 @@ def setupDatastore(
     else:
         ServerObjects.datastore = Datastore(path, DeviceModel(strict=strict))
     ServerObjects.profile, ServerObjects.strict = profile, strict
-    ServerObjects.demo = Demo(ServerObjects.datastore)
+    ServerObjects.meters = Meters(ServerObjects.datastore)
+    ServerObjects.demo = Demo(ServerObjects.datastore, meters=ServerObjects.meters)
     ServerObjects.clients = {}
 
 
 class ApiVersionHandler(tornado.web.RequestHandler):
     async def get(self):
         self.write("0.0.0")
+
+
+class MetersHandler(tornado.web.RequestHandler):
+    """
+    The device's meters: polled, not long-polled. The meters argument is a colon separated list of groups.
+    """
+    def set_default_headers(self):
+        self.set_header("Access-Control-Allow-Origin", "*")
+        self.set_header("Access-Control-Expose-Headers", "Cache-Control,Content-Type,ETag,Expires,Pragma")
+        self.set_header("Cache-Control", "no-cache, no-store, max-age=0, must-revalidate")
+        self.set_header("Pragma", "no-cache")
+        self.set_header("Content-Type", "application/json")
+        self.set_header("Expires", "0")
+
+    async def get(self):
+        meters = ServerObjects.meters
+        groups = [g for g in self.get_argument("meters", "").split(":") if g]
+        self.set_header("ETag", str(meters.etag()))
+        self.write(json.dumps(meters.render(groups)) if groups else "")
 
 
 class DatastoreHandler(tornado.web.RequestHandler):
@@ -207,6 +229,7 @@ def make_app() -> tornado.web.Application:
     return tornado.web.Application([
         (r"/datastore[/]*(.*)", DatastoreHandler),
         ("/apiversion", ApiVersionHandler),
+        ("/meters", MetersHandler),
         *admin_handlers(ServerObjects),
     ])
 

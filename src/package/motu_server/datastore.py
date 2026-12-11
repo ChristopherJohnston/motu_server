@@ -197,6 +197,13 @@ class Datastore:
         """
         return self._under(path.strip("/"), self._data)
 
+    def value(self, path: str, default: Any = None) -> Any:
+        """The value at exactly this path, without copying anything: for code that reads a few keys often."""
+        return self._data.get(path, default)
+
+    def keys(self):
+        return self._data.keys()
+
     def read_since(self, etag: int, client_id: Optional[int]=None, path: str="") -> Optional[DatastoreDict]:
         """
         Everything under path that changed after the given eTag, apart from changes made by client_id, the

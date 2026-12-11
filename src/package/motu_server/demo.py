@@ -17,7 +17,7 @@ from motu_server.datastore import Datastore
 
 logger = logging.getLogger(__name__)
 
-FEATURES = ("faders", "pans", "mutes", "solos", "gains")
+FEATURES = ("faders", "pans", "mutes", "solos", "gains", "meters")
 FADER_MAX = 4.0
 # A write is only made when a value moved by at least this much: a quiet channel is not rewritten ten times a second.
 MIN_MOVE = {"fader": 0.004, "pan": 0.01, "trim": 1}
@@ -40,6 +40,7 @@ class Demo:
     speed: float = 1.0  # how fast the moves go
     features: set[str] = field(default_factory=lambda: set(FEATURES))
     seed: int = 1
+    meters: Optional[Any] = None  # motu_server.meters.Meters: music-like levels while the demo plays
     running: bool = False
     clock: float = 0.0
     _task: Optional[asyncio.Task] = None
@@ -130,11 +131,15 @@ class Demo:
         if self.running:
             return
         self.plan()
+        if self.meters is not None and "meters" in self.features:
+            self.meters.mode = "demo"
         self.running = True
         self._task = asyncio.ensure_future(self._run())
         logger.info(f"Demo started: {len(self._faders)} faders, {len(self._pans)} pans, {len(self._gains)} gains")
 
     def stop(self) -> None:
+        if self.meters is not None and self.meters.mode == "demo":
+            self.meters.mode = "silent"
         if self._task:
             self._task.cancel()
             self._task = None
