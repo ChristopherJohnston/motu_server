@@ -109,6 +109,18 @@ out and +24 dBu in predict -4 dB. The chain is linear (the same at both levels) 
 describes only for the 8M's mic and guitar inputs. So either the output is up to 2.5 dB hotter than +20 dBu or the input up to 2.5 dB
 less sensitive than +24 dBu; a voltage reading on the output (+2 dBu is 0.97 Vrms at -18 dBFS) would say which.
 
+The input trim was checked on the same loop with a -18 dBFS tone (Logic's input meter read the same as the interface's):
+
+| Input trim | Reading | Loop gain |
+| --- | --- | --- |
+| 0 | -19.8 dBFS (26) | -1.8 dB |
+| +4 | -15.7 dBFS (42; Logic -15.6) | +2.4 dB |
+
+The trim is therefore a plain 1 dB a step (+4 gave +4.2 dB, within the 8-bit step), the loop gain at trim 0 is about -1.6 dB
+whichever tone is used, and unity needs about +1.6 dB of input trim. A 0 dBFS tone at +4 trim reads 255 and a clipped 0 dBFS in
+Logic, which is **not** evidence of unity: `ext/input` cannot show a level above full scale, so use a lower tone to check
+calibration.
+
 ## Quantisation, from known tones
 
 | Tone | `ext/input` | `mix/level` |
