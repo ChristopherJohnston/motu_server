@@ -15,9 +15,13 @@ reads 128 and 501. What is in each array:
   only one slot changes. Which one is newest is not said: the client sees which changed.
 - mix/comp/gain and mix/leveler/gain: gain reduction, 1000 at rest. mix/comp/level and mix/gate/level: 0 at rest.
 
-What is on the meters comes from a source: silence, a tone on the first channels (to calibrate against), or the
-demo's music-like levels. The mixer's levels follow the datastore, so muting a channel or pulling its fader down
-shows on the main meters as it does on the real thing.
+What is on the meters comes from signals on the interface's inputs: silence, a tone (to calibrate against) or the demo's
+music-like levels. The levels then flow the way they do on the device: an analog input has a level at its connector in dBu
+and the trim (and a mic's pad) turn that into the dBFS the converter reads, which is what ext/input shows; each mixer
+channel is patched from an input (ext/obank/<Mix In>/ch/n/src) and its Post FX level is that input's level, before the fader;
+mute, fader, pan and sends then make the main, aux and monitor levels. So a trim moved in the setup page moves the input
+meter, the channel meter and the buses together. The numbers are whole numbers: ext/input stops
+at 255 (and rounds to the nearest), and mix/level, which truncates and is not clipped (the mixer has headroom), can go well above 1000.
 """
 import math
 import random
@@ -32,12 +36,14 @@ SLOT_RATE = 15.5  # new slots a second
 ETAG_RATE = 85.3  # the meter clock's ticks a second
 INPUT_SCALE = 255
 LEVEL_SCALE = 1000
+LEVEL_MAX = 32767  # an arbitrary ceiling: the real device was seen at about 5000
 LEVELER_COUNT = 5
 SILENT, TONE, DEMO = "silent", "tone", "demo"
 MODES = (SILENT, TONE, DEMO)
 COMPUTER = 6
 POST_FX, REVERB, GROUP, MAIN, AUX, MONITOR = 23, 24, 25, 26, 27, 28  # the mixer's own input banks
 MIX_ORDER = (POST_FX, REVERB, GROUP, MAIN, AUX, MONITOR)
+KNOWN_GROUPS = frozenset({"ext/input", "mix/level", "mix/comp", "mix/gate", "mix/leveler"})
 
 
 class Meters:
@@ -45,8 +51,9 @@ class Meters:
         self.store = store
         self.clock = clock
         self.mode = SILENT
-        self.tone_level = 0.5
-        self.tone_channels = 2
+        self.tone_level = 0.5  # the amplitude of a tone on a digital input (0 to 1)
+        self.tone_dbu: Optional[float] = None  # the level of a tone on an analog input, at its connector
+        self.tone_inputs: list[tuple[int, int]] = [(COMPUTER, 0), (COMPUTER, 1)]  # (bank, channel), as played by the computer
         self.seed = seed
         self._start = clock()
 
@@ -57,24 +64,77 @@ class Meters:
         return [(b, int(self.store.value(f"ext/ibank/{b}/calcCh", 0))) for b in banks]
 
     def status(self) -> dict[str, Any]:
-        return {"mode": self.mode, "level": self.tone_level}
+        return {
+            "mode": self.mode,
+            "level": self.tone_level,
+            "dbu": self.tone_dbu,
+            "inputs": [f"{bank}:{channel}" for bank, channel in self.tone_inputs],
+        }
+
+    # ---------------------------------------------------------------- the analog chain
+    def full_scale_dbu(self, bank: int, channel: int) -> Optional[float]:
+        """
+        The level at the connector, in dBu, that reads 0 dBFS on an analog input, as the interfaces' specifications give it
+        (Appendix B of the guides): a line input is 24 less its trim; a mic input is 4 plus 20 with its pad in, less its gain. None
+        for an input with no figure (digital, or the guitar input).
+        """
+        v = self.store.value
+        base = f"ext/ibank/{bank}/ch/{channel}"
+        trim = float(v(f"{base}/trim", 0))
+        if v(f"{base}/48V") is not None:
+            return 4 + (20 if v(f"{base}/pad", 0) else 0) - trim
+        if v(f"{base}/trim") is not None and v(f"ext/ibank/{bank}/name") != "Guitar":
+            return 24 - trim
+        return None
 
     # ---------------------------------------------------------------- what is playing
-    def _source(self, n: int, t: float) -> float:
-        """The amplitude on mixer channel n at time t, before its fader."""
+    @staticmethod
+    def _envelope(seed: int, t: float) -> float:
+        """A music-like swell with faster hits on it, 0 to 1."""
+        rng = random.Random(seed)
+        f1, f2, p1, p2 = rng.uniform(0.15, 0.6), rng.uniform(1.5, 4.0), rng.uniform(0, 6.3), rng.uniform(0, 6.3)
+        return (0.3 + 0.7 * abs(math.sin(math.tau * f1 * t + p1))) * (0.55 + 0.45 * abs(math.sin(math.tau * f2 * t + p2)))
+
+    def _input_level(self, bank: int, channel: int, t: float) -> float:
+        """The amplitude the converter reads on an input at time t (1.0 is 0 dBFS; above it clips)."""
+        full_scale = self.full_scale_dbu(bank, channel)
         if self.mode == TONE:
-            return self.tone_level if n < self.tone_channels else 0.0
+            if (bank, channel) not in self.tone_inputs:
+                return 0.0
+            if full_scale is not None and self.tone_dbu is not None:
+                return 10 ** ((self.tone_dbu - full_scale) / 20)  # a level at the connector, through the trim
+            return self.tone_level
         if self.mode != DEMO:
             return 0.0
-        rng = random.Random(self.seed * 1000 + n)
-        base, f1, f2, p1, p2 = rng.uniform(0.08, 0.3), rng.uniform(0.15, 0.6), rng.uniform(1.5, 4.0), rng.uniform(0, 6.3), rng.uniform(0, 6.3)
-        # a slow swell with faster hits on it, like a played instrument
-        return min(1.0, base * (0.3 + 0.7 * abs(math.sin(math.tau * f1 * t + p1))) * (0.55 + 0.45 * abs(math.sin(math.tau * f2 * t + p2))))
+        seed = self.seed * 100_003 + bank * 257 + channel
+        envelope = self._envelope(seed, t)
+        if full_scale is None:  # digital: a level in dBFS
+            return 0.3 * envelope
+        # an analog signal has a level at the connector: a mic is quiet, a line is at line level
+        peak_dbu = -32.0 if self.store.value(f"ext/ibank/{bank}/ch/{channel}/48V") is not None else 6.0
+        return 10 ** ((peak_dbu + 20 * math.log10(max(envelope, 1e-6)) - full_scale) / 20)
 
-    def _mix(self, t: float, count: int) -> dict[str, list[float]]:
-        """What the mixer's own banks carry at time t, from the datastore's faders, mutes, sends and solos."""
+    def _mix_in(self) -> Optional[int]:
+        """The output bank the mixer's channels take their inputs from (named Mix In)."""
+        for key in self.store.keys():
+            m = re.match(r"^ext/obank/(\d+)/name$", key)
+            if m and self.store.value(key) == "Mix In":
+                return int(m.group(1))
+        return None
+
+    def _channel_input(self, mix_in: Optional[int], n: int) -> Optional[tuple[int, int]]:
+        """The (bank, channel) mixer channel n is patched from."""
+        src = self.store.value(f"ext/obank/{mix_in}/ch/{n}/src") if mix_in is not None else None
+        m = re.match(r"^(\d+):(\d+)$", str(src or ""))
+        return (int(m.group(1)), int(m.group(2))) if m else None
+
+    def _mix(self, t: float, count: int) -> dict[int, list[float]]:
+        """What the mixer's own banks carry at time t, from the inputs the channels are patched from and the datastore's
+        faders, mutes, sends and solos. The levels are not clipped: the mixer has headroom."""
         v = self.store.value
-        post = [self._source(n, t) for n in range(count)]
+        mix_in = self._mix_in()
+        patched = [self._channel_input(mix_in, n) for n in range(count)]
+        post = [self._input_level(*src, t) if src else 0.0 for src in patched]  # before the fader, as the device's Post FX levels are
         solos = [n for n in range(count) if v(f"mix/chan/{n}/matrix/solo", 0)]
         main = [0.0, 0.0]
         aux = [0.0] * 14
@@ -88,13 +148,13 @@ class Meters:
             for k in range(14):
                 aux[k] += out * float(v(f"mix/chan/{n}/matrix/aux/{k}/send", 0))
         gain = float(v("mix/main/0/matrix/fader", 1))
-        main = [min(1.0, m * gain) for m in main]
+        main = [m * gain for m in main]
         if solos:  # the monitor hears the soloed channels instead of the main mix
             hear = sum(post[n] * float(v(f"mix/chan/{n}/matrix/fader", 0)) for n in solos) * math.cos(math.pi / 4)
-            monitor = [min(1.0, hear)] * 2
+            monitor = [hear, hear]
         else:
             monitor = list(main)
-        return {POST_FX: post, REVERB: [0.0] * 2, GROUP: [0.0] * 6, MAIN: main, AUX: [min(1.0, a) for a in aux], MONITOR: monitor}
+        return {POST_FX: post, REVERB: [0.0] * 2, GROUP: [0.0] * 6, MAIN: main, AUX: aux, MONITOR: monitor}
 
     def _levels(self, t: float) -> tuple[list[float], list[float]]:
         """(ext/input, mix/level) as amplitudes at time t."""
@@ -105,15 +165,11 @@ class Meters:
         for bank in MIX_ORDER:
             mix_levels += (mix[bank] + [0.0] * counts.get(bank, 0))[: counts.get(bank, 0)]
         inputs: list[float] = []
-        physical = 0
         for bank, n in banks:
             if bank in mix:
                 inputs += (mix[bank] + [0.0] * n)[:n]
-            elif self.mode == TONE:  # the tone is played from the computer, its first channels
-                inputs += [self.tone_level if bank == COMPUTER and i < self.tone_channels else 0.0 for i in range(n)]
-            else:  # the physical inputs and Computer: channel after channel takes the first sources
-                inputs += [self._source(physical + i, t) for i in range(n)]
-                physical += n
+            else:  # the physical inputs and Computer: what the converter reads, trim included
+                inputs += [self._input_level(bank, i, t) for i in range(n)]
         return inputs, mix_levels
 
     # ---------------------------------------------------------------- the endpoint
@@ -128,15 +184,18 @@ class Meters:
         out: dict[str, list[int]] = {}
         wanted = set(groups)
         banks = dict(self.banks())
-        quantise = lambda values, scale: [max(0, min(scale, round(a * scale))) for a in values]  # noqa: E731
+        # from the tones played into a 1248: ext/input rounds to the nearest (-6 dBFS, 127.8, read 128) and clips at full scale;
+        # mix/level truncates (0 dBFS read 999, -20 dBFS read 99) and is not clipped, the mixer having headroom
+        round_input = lambda values: [max(0, min(INPUT_SCALE, int(a * INPUT_SCALE + 0.5))) for a in values]  # noqa: E731
+        truncate_level = lambda values: [max(0, min(LEVEL_MAX, int(a * LEVEL_SCALE + 1e-9))) for a in values]  # noqa: E731
         if "ext/input" in wanted:
-            out["ext/input"] = quantise(self._levels(t)[0], INPUT_SCALE)
+            out["ext/input"] = round_input(self._levels(t)[0])
         if "mix/level" in wanted:
             newest = int(t * SLOT_RATE)
             for slot in range(SLOTS):
                 age = (newest - slot) % SLOTS  # slots behind the newest
                 at = max(0.0, (newest - age) / SLOT_RATE)
-                out[f"mix/level/{slot}"] = quantise(self._levels(at)[1], LEVEL_SCALE)
+                out[f"mix/level/{slot}"] = truncate_level(self._levels(at)[1])
         count = banks.get(POST_FX, 0)
         if "mix/comp" in wanted:
             out["mix/comp/gain"] = [LEVEL_SCALE] * count

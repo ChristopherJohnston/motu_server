@@ -42,12 +42,13 @@ class MeterTests(unittest.TestCase):
         self.assertEqual(list(meters().render(["ext/input"], now=1.0)), ["ext/input"])
 
     def test_a_tone_reads_linear_amplitude_like_the_device(self):
-        # the real device: 0 dBFS reads 255 and 1000, -6 dBFS 128 and 501, -20 dBFS 25 and 99/100
-        for level, ext, mix in ((1.0, 255, 1000), (0.5012, 128, 501), (0.1, 26, 100)):
+        # the real device: 0 dBFS reads 255 and 999, -6 dBFS 128 and 501, -18 dBFS 32, -20 dBFS 25 and 99
+        for level, ext, mix in ((1.0, 255, 1000), (0.50119, 128, 501), (0.12589, 32, 125), (0.1, 26, 100)):
             m = meters("tone", level)
             out = m.render(ALL, now=5.0)
             self.assertAlmostEqual(out["ext/input"][16], ext, delta=1)  # Computer 1: input 16, as seen on the 1248
-            self.assertAlmostEqual(out["mix/level/0"][0], mix, delta=1)  # Post FX 1
+            # the tone is patched to mixer channel 3 (src 6:0), whose Post FX level is the input's
+            self.assertAlmostEqual(out["mix/level/0"][2], mix, delta=1)
 
     def test_the_tone_reaches_main_and_monitor_through_fader_pan_and_mute(self):
         m = meters("tone", 0.5)
@@ -56,16 +57,18 @@ class MeterTests(unittest.TestCase):
         self.assertGreater(main()[0], 0)
         self.assertEqual(main(), monitor())
         before = main()
-        m.store._data["mix/chan/0/matrix/mute"] = 1
-        m.store._data["mix/chan/1/matrix/mute"] = 1
+        # the tone is on channels 3 and 4 (patched from Computer 1 and 2)
+        m.store._data["mix/chan/2/matrix/mute"] = 1
+        m.store._data["mix/chan/3/matrix/mute"] = 1
         self.assertEqual(main(), [0, 0])
-        m.store._data["mix/chan/0/matrix/mute"] = 0
-        m.store._data["mix/chan/1/matrix/mute"] = 0
-        m.store._data["mix/chan/0/matrix/fader"] = 0.5
+        m.store._data["mix/chan/2/matrix/mute"] = 0
+        m.store._data["mix/chan/3/matrix/mute"] = 0
+        m.store._data["mix/chan/2/matrix/fader"] = 0.05
         self.assertLess(main()[0], before[0])
 
     def test_aux_sends_show_on_the_aux_entries(self):
-        m = meters("tone", 0.5, **{"mix/chan/0/matrix/aux/3/send": 1.0})
+        silent_sends = {f"mix/chan/{n}/matrix/aux/{k}/send": 0.0 for n in (2, 3) for k in range(14)}
+        m = meters("tone", 0.5, **{**silent_sends, "mix/chan/2/matrix/aux/3/send": 1.0})
         aux = m.render(["mix/level"], now=5.0)["mix/level/0"][54:68]
         self.assertGreater(aux[3], 0)
         self.assertEqual(sum(aux) - aux[3], 0)
@@ -111,3 +114,108 @@ class MetersHttpTests(tornado.testing.AsyncHTTPTestCase):
         self.assertEqual(json.loads(self.fetch("/admin/state").body)["meters"]["mode"], "demo")
         self.fetch("/admin/demo", method="POST", body=json.dumps({"action": "stop"}))
         self.assertEqual(json.loads(self.fetch("/admin/state").body)["meters"]["mode"], "silent")
+
+
+class AnalogChainTests(unittest.TestCase):
+    """Levels flow as on the device: the connector, the trim, the converter, the channel, the buses."""
+
+    ANALOG_1 = (2, 0)  # Analog 1 of the 1248
+
+    def rig(self, trim=0, **state):
+        # channel 13 patched from Analog 1, with its fader up and not muted (the profile has it down and muted)
+        m = meters(
+            "tone",
+            0.5,
+            **{
+                "ext/ibank/2/ch/0/trim": trim,
+                "ext/obank/24/ch/12/src": "2:0",
+                "mix/chan/12/matrix/fader": 1,
+                "mix/chan/12/matrix/mute": 0,
+                **state,
+            },
+        )
+        m.tone_inputs = [self.ANALOG_1]
+        return m
+
+    def test_a_line_input_reads_its_level_at_the_connector_through_the_trim(self):
+        # the specification: a line input's 0 dBFS is 24 dBu less its trim. 0 dBu at 0 trim is -24 dBFS; at +6 trim it is -18.
+        for trim, expected in ((0, 255 * 10 ** (-24 / 20)), (6, 255 * 10 ** (-18 / 20)), (-6, 255 * 10 ** (-30 / 20))):
+            m = self.rig(trim)
+            m.tone_dbu = 0.0
+            self.assertAlmostEqual(m.render(["ext/input"], now=5.0)["ext/input"][6], expected, delta=0.6, msg=f"trim {trim}")
+
+    def test_a_mic_input_follows_its_gain_and_pad(self):
+        m = meters("tone", 0.5, **{"ext/ibank/0/ch/0/trim": 30, "ext/ibank/0/ch/0/pad": 0})
+        m.tone_inputs, m.tone_dbu = [(0, 0)], -30.0  # 0 dBFS is 4 - 30 = -26 dBu: this is -4 dBFS
+        self.assertAlmostEqual(m.render(["ext/input"], now=5.0)["ext/input"][0], 255 * 10 ** (-4 / 20), delta=0.6)
+        m.store._data["ext/ibank/0/ch/0/pad"] = 1  # the pad takes 20 dB off what is read: 0 dBFS is now -6 dBu
+        self.assertAlmostEqual(m.render(["ext/input"], now=5.0)["ext/input"][0], 255 * 10 ** (-24 / 20), delta=0.6)
+
+    def test_the_trim_moves_the_input_the_channel_and_the_main_together(self):
+        low, high = self.rig(0), self.rig(12)
+        for m in (low, high):
+            m.tone_dbu = -6.0
+        read = lambda m: (  # noqa: E731
+            m.render(["ext/input", "mix/level"], now=5.0)["ext/input"][6],
+            m.render(["ext/input", "mix/level"], now=5.0)["mix/level/0"][12],  # Post FX, channel 13
+            m.render(["ext/input", "mix/level"], now=5.0)["mix/level/0"][52],  # main left
+        )
+        a, b = read(low), read(high)
+        for i in range(3):
+            self.assertGreater(b[i], a[i] * 3.5)  # 12 dB is a factor of 4 in amplitude
+
+    def test_a_level_at_the_connector_beyond_full_scale_clips_the_input_but_not_the_mixer(self):
+        m = self.rig(0)
+        m.tone_dbu = 27.0  # 3 dB over the +24 dBu full scale
+        out = m.render(["ext/input", "mix/level"], now=5.0)
+        self.assertEqual(out["ext/input"][6], 255)  # the converter clips
+        self.assertGreater(out["mix/level/0"][12], 1300)  # the mixer carries it: 1414 before the fader
+
+    def test_a_digital_tone_is_the_same_whatever_the_trim(self):
+        m = meters("tone", 0.5)
+        before = m.render(["ext/input"], now=5.0)["ext/input"][16]
+        m.store._data["ext/ibank/2/ch/0/trim"] = 12
+        self.assertEqual(m.render(["ext/input"], now=5.0)["ext/input"][16], before)
+
+    def test_ext_input_rounds_and_mix_level_truncates(self):
+        m = meters("tone", 0.50119)  # -6 dBFS: 127.8 on the 8-bit scale, 501.19 on the mixer's
+        out = m.render(["ext/input", "mix/level"], now=5.0)
+        self.assertEqual(out["ext/input"][16], 128)
+        self.assertEqual(out["mix/level/0"][2], 501)
+        m.tone_level = 0.99995  # full scale, just under: the mixer reads 999, as the device did
+        self.assertEqual(m.render(["mix/level"], now=5.0)["mix/level/0"][2], 999)
+
+    def test_the_demo_has_analog_inputs_that_follow_their_trim(self):
+        low = meters("demo", **{"ext/ibank/0/ch/0/trim": 20})
+        high = meters("demo", **{"ext/ibank/0/ch/0/trim": 40})
+        a = max(low.render(["ext/input"], now=t)["ext/input"][0] for t in range(10, 40))
+        b = max(high.render(["ext/input"], now=t)["ext/input"][0] for t in range(10, 40))
+        self.assertGreater(b, a)  # 20 dB more gain
+
+
+class UnknownGroupTests(tornado.testing.AsyncHTTPTestCase):
+    def get_app(self):
+        server.setupDatastore(profile="studio-1248")
+        server.UNKNOWN_GROUP_HOLD = 0.3
+        return server.make_app()
+
+    def tearDown(self):
+        server.UNKNOWN_GROUP_HOLD = 20.0
+        super().tearDown()
+
+    def test_a_group_the_device_has_not_got_is_left_unanswered_for_a_while(self):
+        import time
+
+        started = time.monotonic()
+        self.fetch("/meters?meters=mix/aux")
+        self.assertGreater(time.monotonic() - started, 0.25)
+        started = time.monotonic()
+        self.fetch("/meters?meters=ext/input")
+        self.assertLess(time.monotonic() - started, 0.25)
+
+    def test_tone_inputs_and_a_level_in_dbu_can_be_set(self):
+        r = self.fetch("/admin/meters", method="POST", body=json.dumps({"mode": "tone", "inputs": ["2:0"], "dbu": 0}))
+        status = json.loads(r.body)
+        self.assertEqual((status["inputs"], status["dbu"]), (["2:0"], 0.0))
+        bad = self.fetch("/admin/meters", method="POST", body=json.dumps({"inputs": ["analog 1"]}), raise_error=False)
+        self.assertEqual(bad.code, 400)
