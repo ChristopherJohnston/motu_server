@@ -99,7 +99,7 @@ give the level that reads 0 dBFS at 0 dB trim:
 | Line (1248, 16A, 24Ai) | +24 dBu, less the trim | -96 to +22 dB |
 | Mic (1248, Stage-B16) | +24 dBu with the pad in, so +4 dBu without it, less the gain | 0 to +63 dB |
 | Guitar (1248) | the manual's range (-2 to +10 dBu over 12 dB) does not match the datastore's `trimRange` of -12:12 | |
-| Line out (1248, 24Ao, 16A) | +20 dBu at trim 0 | -24 to 0 dB |
+| Line out (1248, 24Ao, 16A) | +20 dBu at trim 0 by the specification; **+22.5 dBu measured on a 1248** (multimeter, below) | -24 to 0 dB |
 
 So 0 dBu is -24 dBFS at 0 trim on a line input, and the EBU R68 alignment (0 dBu = -18 dBFS) is +6 dB of trim.
 
@@ -107,7 +107,11 @@ So 0 dBu is -24 dBFS at 0 trim on a line input, and the EBU R68 alignment (0 dBu
 computer): a 0 dBFS tone read **-1.5 dBFS** on both inputs (Logic's input meter agreed: -19.5 for a -18 dBFS tone), where +20 dBu
 out and +24 dBu in predict -4 dB. The chain is linear (the same at both levels) and not a limiter or soft clip, which the manual
 describes only for the 8M's mic and guitar inputs. So either the output is up to 2.5 dB hotter than +20 dBu or the input up to 2.5 dB
-less sensitive than +24 dBu; a voltage reading on the output (+2 dBu is 0.97 Vrms at -18 dBFS) would say which.
+less sensitive than +24 dBu. **A multimeter on the output settled it** (a 400 Hz tone at -18 dBFS from the computer, Analog
+Out 1 at trim 0): **1.301 Vrms tip to ring** (0.646 V tip to sleeve and 0.653 V ring to sleeve, so both legs are driven evenly), which
+is +4.50 dBu, so **0 dBFS is +22.5 dBu on this output at trim 0, not the +20 dBu of the specification**. With the loop at -1.6 dB the
+line input's 0 dBFS is +24.1 dBu, which is the specified +24. So: the output is about 2.5 dB hotter than specified, and the input is as
+specified (measured on one 1248; the mic input and other units are untested).
 
 The input trim was checked on the same loop with a -18 dBFS tone (Logic's input meter read the same as the interface's):
 
