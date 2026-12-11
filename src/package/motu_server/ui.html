@@ -28,6 +28,10 @@
   td input[type=range] { width:100%; min-width:90px; }
   td.num { text-align:right; font-variant-numeric:tabular-nums; width:4.5em; white-space:nowrap; }
   .scroll { overflow-x:auto; }
+  .meter { display:flex; align-items:center; gap:10px; margin:4px 0; }
+  .meter span { width:3.5em; color:var(--dim); }
+  .bar { flex:1; height:10px; background:var(--bg); border:1px solid var(--line); border-radius:5px; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:#3ecf8e; transition:width .1s linear; }
   .status { margin-left:auto; }
   .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--dim); margin-right:6px; }
   .dot.live { background:#3ecf8e; }
@@ -50,6 +54,18 @@
       <span id="features" class="row"></span>
     </div>
     <p class="dim" style="margin:8px 0 0">The interface moves its own faders, pans, mutes, solos and preamp gains, through the same writes a client makes.</p>
+  </section>
+  <section>
+    <h2>Meters</h2>
+    <div class="row">
+      <label>Signal <select id="meter-mode"><option value="silent">silence</option><option value="tone">tone on channels 1 and 2</option><option value="demo">music (with the demo)</option></select></label>
+      <label>Tone level <input type="range" id="meter-level" min="0" max="1" step="0.01" value="0.5"> <span id="meter-level-label">0.50</span></label>
+    </div>
+    <div style="margin-top:10px">
+      <div class="meter"><span>Main L</span><div class="bar"><i id="bar-0"></i></div></div>
+      <div class="meter"><span>Main R</span><div class="bar"><i id="bar-1"></i></div></div>
+    </div>
+    <p class="dim" style="margin:8px 0 0">Served at <code>/meters</code> in the interface's own format, so a meter client works against it.</p>
   </section>
   <section>
     <h2>Preamps</h2>
@@ -139,6 +155,7 @@ function render(s) {
     $('profile').innerHTML = s.profiles.map((p) => `<option${p === s.profile ? ' selected' : ''}>${p}</option>`).join('');
   }
   $('strict').checked = s.strict;
+  if (document.activeElement !== $('meter-mode')) $('meter-mode').value = s.meters.mode;
   $('demo-toggle').textContent = s.demo.running ? 'Stop demo' : 'Start demo';
   $('demo-toggle').classList.toggle('on', s.demo.running);
   if (document.activeElement !== $('speed')) { $('speed').value = s.demo.speed || 1; }
@@ -162,7 +179,18 @@ $('reload').onclick = () => api('/admin/profile', { profile: state.profile, stri
 $('strict').onchange = () => api('/admin/strict', { strict: $('strict').checked });
 $('demo-toggle').onclick = () => api('/admin/demo', { action: state.demo.running ? 'stop' : 'start' }).then(refresh);
 $('speed').oninput = () => { $('speed-label').textContent = $('speed').value + '×'; api('/admin/demo', { speed: +$('speed').value }); };
-refresh(); setInterval(refresh, 700);
+$('meter-mode').onchange = () => api('/admin/meters', { mode: $('meter-mode').value });
+$('meter-level').oninput = () => { $('meter-level-label').textContent = (+$('meter-level').value).toFixed(2); api('/admin/meters', { level: +$('meter-level').value }); };
+async function meters() {
+  try {
+    const m = await api('/meters?meters=mix/level');
+    for (const side of [0, 1]) { // the loudest of the last second's slots, at the main entries
+      const peak = Math.max(...Object.values(m).map((slot) => slot[52 + side]));
+      $('bar-' + side).style.width = Math.min(100, peak / 10) + '%';
+    }
+  } catch (e) { /* the page's status line says when the connection is lost */ }
+}
+refresh(); setInterval(refresh, 700); setInterval(meters, 150);
 </script>
 </body>
 </html>

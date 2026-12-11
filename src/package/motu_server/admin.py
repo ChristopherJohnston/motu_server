@@ -11,6 +11,7 @@ from typing import Any
 import tornado.web
 
 from motu_server.demo import FEATURES, Demo
+from motu_server.meters import MODES
 from motu_server.profiles import profile_names
 
 
@@ -80,6 +81,7 @@ class StateHandler(AdminHandler):
             "channels": _channels(data),
             "preamps": _preamps(data),
             "features": list(FEATURES),
+            "meters": self.objects.meters.status(),
         })
 
 
@@ -101,6 +103,19 @@ class StrictHandler(AdminHandler):
         if self.objects.datastore.model is not None:
             self.objects.datastore.model.strict = strict
         self.reply({"strict": strict})
+
+
+class MetersAdminHandler(AdminHandler):
+    async def post(self) -> None:
+        body = self.json_body()
+        meters = self.objects.meters
+        if "mode" in body:
+            if body["mode"] not in MODES:
+                return self.reply({"error": f"mode is one of {', '.join(MODES)}"}, 400)
+            meters.mode = body["mode"]
+        if "level" in body:
+            meters.tone_level = max(0.0, min(1.0, float(body["level"])))
+        self.reply(meters.status())
 
 
 class DemoHandler(AdminHandler):
@@ -135,4 +150,5 @@ def handlers(objects) -> list:
         (r"/admin/profile", ProfileHandler, args),
         (r"/admin/strict", StrictHandler, args),
         (r"/admin/demo", DemoHandler, args),
+        (r"/admin/meters", MetersAdminHandler, args),
     ]

@@ -48,6 +48,12 @@ curl -X POST localhost:8888/admin/demo -d '{"action":"start","speed":2,"features
 
 Features are `faders`, `pans`, `mutes`, `solos` and `gains`. The setup page's other calls are `GET /admin/state`, `POST /admin/profile` (`{"profile": "studio-1248", "strict": false}`, which also resets) and `POST /admin/strict`.
 
+## Meters
+
+`GET /meters?meters=mix/level:mix/comp:mix/gate:mix/leveler:ext/input` is served in the format of a real 1248's, which was found by polling one with test tones (see `meters.py` for the layout): a json object with an array of integers for each key, linear amplitude (`ext/input` is x255, `mix/level` x1000, so -6 dBFS reads 128 and 501), `mix/level/0` to `14` a ring of the last second's slots, and the ETag a clock. The levels follow the mixer: a channel's fader, pan, mute, solo and sends decide what reaches the main, aux and monitor entries.
+
+What is playing is chosen on the setup page or with `POST /admin/meters` (`{"mode": "silent" | "tone" | "demo", "level": 0.5}`): silence, a tone from the first two computer channels to calibrate a client against, or music-like levels, which the demo starts by itself (its `meters` feature).
+
 ## Profiles
 
 `--profile` (or `PROFILE=`) starts from a ready-made interface. `studio-1248` is a 1248 with an 8PreES, a Stage B-16 and a 24Ai on its AVB network: about 7,000 keys with the preamp controls (trim, 48V, pad, phase), routing, the monitor section and two global presets. It was captured from a real interface, with the device ids and addresses replaced by made-up ones (`tools/sanitise_capture.py`).
