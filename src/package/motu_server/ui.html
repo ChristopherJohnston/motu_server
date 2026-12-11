@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOTU emulator</title>
+<style>
+  :root { --bg:#14161a; --panel:#1d2026; --line:#2c313a; --text:#e6e8eb; --dim:#8b93a0; --accent:#4aa3ff; --on:#f5a524; --red:#ef5350; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f4f5f7; --panel:#fff; --line:#d9dce2; --text:#1b1e23; --dim:#60697a; --accent:#0a6fd6; --on:#c77700; --red:#c62828; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center; padding:12px 16px; background:var(--panel); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
+  h1 { font-size:16px; margin:0; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:0 0 8px; }
+  main { padding:16px; display:grid; gap:16px; max-width:1100px; margin:0 auto; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  label { display:inline-flex; align-items:center; gap:6px; }
+  select, button, input[type=text] { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 8px; }
+  button { cursor:pointer; }
+  button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.toggle.on { background:var(--on); border-color:var(--on); color:#111; }
+  button.mute.on { background:var(--red); border-color:var(--red); color:#fff; }
+  .row { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; }
+  .dim { color:var(--dim); }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; color:var(--dim); font-weight:500; font-size:12px; }
+  td, th { padding:3px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  td input[type=range] { width:100%; min-width:90px; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; width:4.5em; white-space:nowrap; }
+  .scroll { overflow-x:auto; }
+  .status { margin-left:auto; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--dim); margin-right:6px; }
+  .dot.live { background:#3ecf8e; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MOTU emulator</h1>
+  <label>Interface <select id="profile"></select></label>
+  <label><input type="checkbox" id="strict"> Strict</label>
+  <button id="reload" title="Load the interface again, back to its starting state">Reset</button>
+  <span class="status dim"><span class="dot" id="dot"></span><span id="status">connecting…</span></span>
+</header>
+<main>
+  <section>
+    <h2>Demo</h2>
+    <div class="row">
+      <button id="demo-toggle">Start demo</button>
+      <label>Speed <input type="range" id="speed" min="0.25" max="4" step="0.25" value="1"> <span id="speed-label">1×</span></label>
+      <span id="features" class="row"></span>
+    </div>
+    <p class="dim" style="margin:8px 0 0">The interface moves its own faders, pans, mutes, solos and preamp gains, through the same writes a client makes.</p>
+  </section>
+  <section>
+    <h2>Preamps</h2>
+    <div class="scroll"><table id="preamps"><thead><tr><th>Input</th><th>Name</th><th style="width:34%">Gain</th><th></th><th>48V</th><th>Pad</th><th>Φ</th></tr></thead><tbody></tbody></table></div>
+  </section>
+  <section>
+    <h2>Channels</h2>
+    <div class="scroll"><table id="channels"><thead><tr><th>Ch</th><th style="width:36%">Fader</th><th></th><th style="width:20%">Pan</th><th></th><th>Mute</th><th>Solo</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let state = null;
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) });
+  return r.json();
+}
+// the datastore takes form-encoded json, as MOTU's own clients send it
+function write(path, values) {
+  return fetch('/datastore/' + path + '?client=9000', {
+    method: 'PATCH', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'json=' + encodeURIComponent(JSON.stringify(values)),
+  }).then(refresh);
+}
+const db = (f) => (f > 0 ? (20 * Math.log10(f)).toFixed(1) + ' dB' : '−∞');
+
+// a control is built once and kept across refreshes, so dragging a slider is not interrupted
+function cell(row, i, build) {
+  const td = row.cells[i] || row.insertCell(i);
+  if (!td.firstChild) build(td);
+  return td;
+}
+function slider(td, min, max, step, onInput) {
+  const s = document.createElement('input'); s.type = 'range'; s.min = min; s.max = max; s.step = step;
+  s.oninput = () => onInput(+s.value);
+  td.append(s); return s;
+}
+function toggle(td, text, cls, onClick) {
+  const b = document.createElement('button'); b.textContent = text; b.className = 'toggle ' + (cls || ''); b.onclick = onClick; td.append(b); return b;
+}
+function setValue(el, v) { if (document.activeElement !== el && !(el.matches(':active'))) el.value = v; }
+
+function renderPreamps(list) {
+  const body = $('preamps').tBodies[0];
+  list.forEach((p, i) => {
+    const row = body.rows[i] || body.insertRow();
+    cell(row, 0, (td) => td.className = 'dim').textContent = `${p.bank} ${+p.base.split('/').pop() + 1}`;
+    const name = cell(row, 1, (td) => { const t = document.createElement('input'); t.type = 'text'; t.size = 16; t.onchange = () => write(p.base, { name: t.value }); td.append(t); }).firstChild;
+    setValue(name, p.name);
+    const sl = cell(row, 2, (td) => { const r = p.range || [0, 74]; slider(td, r[0], r[1], 1, (v) => write(p.base, { trim: v })); }).firstChild;
+    setValue(sl, p.trim);
+    cell(row, 3, (td) => td.className = 'num').textContent = `${p.trim} dB`;
+    [['48V', 4], ['pad', 5], ['phase', 6]].forEach(([k, col]) => {
+      const td = cell(row, col, (td) => {
+        if (p[k] === null || p[k] === undefined) { td.textContent = '–'; td.className = 'dim'; return; }
+        toggle(td, k === 'phase' ? 'Φ' : k, '', () => write(p.base, { [k]: +!td.firstChild.classList.contains('on') }));
+      });
+      if (td.firstChild && td.firstChild.tagName === 'BUTTON') td.firstChild.classList.toggle('on', !!p[k]);
+    });
+  });
+}
+
+function renderChannels(list) {
+  const body = $('channels').tBodies[0];
+  list.forEach((c, i) => {
+    const row = body.rows[i] || body.insertRow();
+    const base = `mix/chan/${c.n}/matrix`;
+    cell(row, 0, (td) => td.className = 'dim').textContent = c.n + 1;
+    setValue(cell(row, 1, (td) => slider(td, 0, 4, 0.01, (v) => write(base, { fader: v }))).firstChild, c.fader);
+    cell(row, 2, (td) => td.className = 'num').textContent = db(c.fader);
+    setValue(cell(row, 3, (td) => slider(td, -1, 1, 0.01, (v) => write(base, { pan: v }))).firstChild, c.pan);
+    cell(row, 4, (td) => td.className = 'num').textContent = c.pan.toFixed ? c.pan.toFixed(2) : c.pan;
+    [['mute', 5, 'mute'], ['solo', 6, '']].forEach(([k, col, cls]) => {
+      const td = cell(row, col, (td) => toggle(td, k === 'mute' ? 'M' : 'S', cls, () => write(base, { [k]: +!td.firstChild.classList.contains('on') })));
+      td.firstChild.classList.toggle('on', !!c[k]);
+    });
+  });
+}
+
+function render(s) {
+  const first = state === null;
+  state = s;
+  $('dot').className = 'dot live';
+  $('status').textContent = `${s.profile || 'file'} · ${s.keys} keys · eTag ${s.etag}`;
+  if (first || document.activeElement !== $('profile')) {
+    $('profile').innerHTML = s.profiles.map((p) => `<option${p === s.profile ? ' selected' : ''}>${p}</option>`).join('');
+  }
+  $('strict').checked = s.strict;
+  $('demo-toggle').textContent = s.demo.running ? 'Stop demo' : 'Start demo';
+  $('demo-toggle').classList.toggle('on', s.demo.running);
+  if (document.activeElement !== $('speed')) { $('speed').value = s.demo.speed || 1; }
+  $('speed-label').textContent = ($('speed').value) + '×';
+  if (!$('features').firstChild) {
+    $('features').innerHTML = s.features.map((f) => `<label><input type="checkbox" data-f="${f}"> ${f}</label>`).join('');
+    $('features').onchange = () => api('/admin/demo', { features: [...document.querySelectorAll('[data-f]')].filter((c) => c.checked).map((c) => c.dataset.f) });
+  }
+  document.querySelectorAll('[data-f]').forEach((c) => { c.checked = (s.demo.features || s.features).includes(c.dataset.f); });
+  renderPreamps(s.preamps);
+  renderChannels(s.channels);
+}
+
+async function refresh() {
+  try { render(await api('/admin/state')); }
+  catch (e) { $('dot').className = 'dot'; $('status').textContent = 'no connection'; }
+}
+
+$('profile').onchange = () => api('/admin/profile', { profile: $('profile').value, strict: $('strict').checked }).then(refresh);
+$('reload').onclick = () => api('/admin/profile', { profile: state.profile, strict: state.strict }).then(refresh);
+$('strict').onchange = () => api('/admin/strict', { strict: $('strict').checked });
+$('demo-toggle').onclick = () => api('/admin/demo', { action: state.demo.running ? 'stop' : 'start' }).then(refresh);
+$('speed').oninput = () => { $('speed-label').textContent = $('speed').value + '×'; api('/admin/demo', { speed: +$('speed').value }); };
+refresh(); setInterval(refresh, 700);
+</script>
+</body>
+</html>

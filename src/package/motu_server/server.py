@@ -4,7 +4,11 @@ import logging
 import json
 import datetime
 from typing import Optional
-from motu_server.datastore import Datastore
+from motu_server.admin import handlers as admin_handlers
+from motu_server.behaviours import DeviceModel
+from motu_server.datastore import Datastore, WriteRejected
+from motu_server.demo import Demo
+from motu_server.profiles import default_presets, load_profile
 from motu_server.zeroconf_registration import MotuZeroConfRegistration
 
 logger = logging.getLogger(__name__)
@@ -26,13 +30,38 @@ class ServerObjects:
     """
     datastore: Datastore = Datastore()
     clients: dict[int, dict] = {}
+    demo: Optional[Demo] = None
+    profile: Optional[str] = None
+    strict: bool = False
+
+    @classmethod
+    async def load(cls, profile: str, strict: bool) -> None:
+        """Become another interface, in place: clients long-polling are woken and sent everything again."""
+        flat = load_profile(profile)
+        if cls.demo:
+            cls.demo.stop()
+        await cls.datastore.replace(flat, DeviceModel(strict=strict, presets=default_presets(flat)))
+        cls.profile, cls.strict = profile, strict
 
 
-def setupDatastore(path: Optional[str]="./datastore.json"):
+def setupDatastore(
+    path: Optional[str]="./datastore.json",
+    profile: Optional[str]=None,
+    strict: bool=False,
+):
     """
-    Sets up an initial datastore for use by the server.
+    Sets up an initial datastore for use by the server: a named profile (a captured interface, with the
+    global presets it offers), or a datastore file. With strict, writes the device would refuse are refused.
     """
-    ServerObjects.datastore = Datastore(path)
+    if ServerObjects.demo:
+        ServerObjects.demo.stop()
+    if profile:
+        flat = load_profile(profile)
+        ServerObjects.datastore = Datastore(flat, DeviceModel(strict=strict, presets=default_presets(flat)))
+    else:
+        ServerObjects.datastore = Datastore(path, DeviceModel(strict=strict))
+    ServerObjects.profile, ServerObjects.strict = profile, strict
+    ServerObjects.demo = Demo(ServerObjects.datastore)
     ServerObjects.clients = {}
 
 
@@ -106,22 +135,25 @@ class DatastoreHandler(tornado.web.RequestHandler):
             # There was an update made before timeout.
             # Filter out updates from the same client or any that aren't relevant
             # to the scope of the request (ie not under the same path).
-            updated_by = await ServerObjects.datastore.etag.updated_by
-            
-            if updated_by != client_id:                
-                # An update was received after being made by another client.
-                # Return only the updates that are relevant to the client.
-                logger.info(f"{client_id}: New data received after update by {updated_by}.")                
-                updates = ServerObjects.datastore.read_last_update(path)
-                
-                if updates:
-                    self.set_header("Etag", str(await ServerObjects.datastore.etag.value))
-                    self.write(updates)
-                    return
+            # Everything that changed since the eTag the client sent, apart from its own changes and
+            # anything outside the path it asked for.
+            updates = ServerObjects.datastore.read_since(
+                ServerObjects.datastore.parse_value(last_etag_str), client_id, path
+            )
 
-                logger.info(f"{client_id}: No relevant updates were made so continuing to wait.")
-            else:
-                logger.info(f"{client_id}: Ignoring update made by the same client.")
+            if updates is None:
+                # The history no longer reaches back as far as the client's eTag: send everything.
+                self.set_header("Etag", str(await ServerObjects.datastore.etag.value))
+                self.write(ServerObjects.datastore.read(path))
+                return
+
+            if updates:
+                logger.info(f"{client_id}: New data received.")
+                self.set_header("Etag", str(await ServerObjects.datastore.etag.value))
+                self.write(updates)
+                return
+
+            logger.info(f"{client_id}: No relevant updates were made so continuing to wait.")
                         
             # An update was received but it was made by this client or was not relevant.
             # Ignore and keep waiting for the remaining time of the original 15 seconds.
@@ -154,20 +186,38 @@ class DatastoreHandler(tornado.web.RequestHandler):
         logger.info(f"{client_id}: Updating datastore at {path}")
         request_dict = json.loads(self.request.arguments["json"][0])
 
-        await ServerObjects.datastore.write(path, request_dict, client_id=client_id)
+        try:
+            await ServerObjects.datastore.write(path, request_dict, client_id=client_id)
+        except WriteRejected as rejected:
+            logger.info(f"{client_id}: Rejected write to {path}: {rejected.message}")
+            self.set_status(rejected.status)
+            self.write({"error": rejected.message})
+            return
 
         self.set_header("Etag", str(await ServerObjects.datastore.etag.value))
+
+    async def post(self, path:str=""):
+        """
+        The API also accepts POST for clients that cannot PATCH; it behaves identically.
+        """
+        await self.patch(path)
 
 
 def make_app() -> tornado.web.Application:
     return tornado.web.Application([
         (r"/datastore[/]*(.*)", DatastoreHandler),
-        ("/apiversion", ApiVersionHandler)
+        ("/apiversion", ApiVersionHandler),
+        *admin_handlers(ServerObjects),
     ])
 
 
-async def run_tornado_server(datastore:Optional[str]=None, port:int=8888) -> None:
-    setupDatastore(path=datastore)
+async def run_tornado_server(
+    datastore:Optional[str]=None,
+    port:int=8888,
+    profile:Optional[str]=None,
+    strict:bool=False,
+) -> None:
+    setupDatastore(path=datastore, profile=profile, strict=strict)
     app = make_app()
     app.listen(port)
     logger.info(f"Server listening at http://localhost:{port}")
@@ -178,9 +228,10 @@ async def run_tornado_server(datastore:Optional[str]=None, port:int=8888) -> Non
 async def main(
         register_server:Optional[bool]=True,
         discovery_name:Optional[str]="Motu Test Server",
-        datastore:Optional[str]=None, port:int=8888
+        datastore:Optional[str]=None, port:int=8888,
+        profile:Optional[str]=None, strict:bool=False,
     ) -> None:
-    tornado_task = asyncio.create_task(run_tornado_server(datastore, port))
+    tornado_task = asyncio.create_task(run_tornado_server(datastore, port, profile, strict))
     zcr = MotuZeroConfRegistration(register_server, discovery_name, port)
     register_task = asyncio.create_task(zcr.register())
     try:

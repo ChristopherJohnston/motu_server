@@ -116,91 +116,9 @@ class DatastoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.ds.parse_value("1"), 1)
         self.assertEqual(self.ds.parse_value("1.0"), 1.0)
         self.assertEqual(self.ds.parse_value("Channel1"), "Channel1")
-
-    def test__expand_tree(self):
-        inputs = {
-            "0/name": "ibank0",
-            "0/ch/0/name": "ibank0ch0",
-            "0/ch/0/defaultName": "ibank0ch0Default",
-
-            "1/name": "ibank1",
-            "1/ch/0/name": "ibank1ch0",
-            "1/ch/0/defaultName": "ibank1ch0Default",
-
-            "2/name": "ibank2",
-            "2/ch/0/name": "ibank2ch0",
-            "2/ch/0/defaultName": "ibank2ch0Default",
-        }
-        res = self.ds._expand_tree(inputs, "ext/ibank")
-        print(res)
-        self.assertEqual(res, {
-            "ext": {
-                "ibank": {
-                    "0": {
-                        "name": "ibank0",
-                        "ch": {
-                            "0": {
-                                "name": "ibank0ch0",
-                                "defaultName": "ibank0ch0Default"
-                            }
-                        }
-                    },
-                    "1": {
-                        "name": "ibank1",
-                        "ch": {
-                            "0": {
-                                "name": "ibank1ch0",
-                                "defaultName": "ibank1ch0Default"
-                            }
-                        }
-                    },
-                    "2": {
-                        "name": "ibank2",
-                        "ch": {
-                            "0": {
-                                "name": "ibank2ch0",
-                                "defaultName": "ibank2ch0Default"
-                            }
-                        }
-                    }
-                }
-            }
-        })
-
-    def test__update_nested(self):
-        o = {
-            "mix": {
-                "chan": {
-                    "0": {
-                        "name": "oldName",
-                        "defaultName": "defaultName"
-                    }
-                }
-            }
-        }
-
-        u = {
-            "mix": {
-                "chan": {
-                    "0": {
-                        "name": "newName",
-                    }
-                }
-            }
-        }
-
-        self.ds._update_nested(o, u)
-
-        self.assertEqual(o, {
-            "mix": {
-                "chan": {
-                    "0": {
-                        "name": "newName",
-                        "defaultName": "defaultName"
-                    }
-                }
-            }
-        })
+        # numbers that are already numbers are kept as they are (a JSON 0.5 must not become 0)
+        self.assertEqual(self.ds.parse_value(0.5), 0.5)
+        self.assertEqual(self.ds.parse_value(-1), -1)
 
     def test_read(self):
         # single value
@@ -232,3 +150,60 @@ class DatastoreTests(unittest.IsolatedAsyncioTestCase):
             "pan": -1.0,
             "mute": 1
         })
+
+    async def test_json_numbers_keep_their_value(self):
+        await self.ds.write("mix/aux/0/matrix/fader", {"value": 0.5})
+        self.assertEqual(self.ds.read("mix/aux/0/matrix/fader"), {"value": 0.5})
+        await self.ds.write("mix/aux/0/matrix", {"pan": -0.25, "fader": 2})
+        self.assertEqual(self.ds.read("mix/aux/0/matrix/pan"), {"value": -0.25})
+        self.assertEqual(self.ds.read("mix/aux/0/matrix/fader"), {"value": 2})
+
+    async def test_full_paths_and_nested_values_can_be_written_at_the_root(self):
+        await self.ds.write("", {"mix/aux/0/matrix/mute": 1, "mix/chan": {"0": {"name": "Kick"}}})
+        self.assertEqual(self.ds.read("mix/aux/0/matrix/mute"), {"value": 1})
+        self.assertEqual(self.ds.read("mix/chan/0/name"), {"value": "Kick"})
+
+    async def test_a_path_can_be_a_value_and_have_others_under_it(self):
+        # the device has some, e.g. mix/ctrls/reverb
+        ds = Datastore({"mix/ctrls/reverb": "eq:leveler", "mix/ctrls/reverb/enable": 0})
+        self.assertEqual(ds.read("mix/ctrls/reverb"), {"value": "eq:leveler", "enable": 0})
+        self.assertEqual(ds.read("mix/ctrls/reverb/enable"), {"value": 0})
+        self.assertEqual(ds.read("mix/ctrls"), {"reverb": "eq:leveler", "reverb/enable": 0})
+
+    def test_state_can_be_loaded_flat_or_nested(self):
+        flat = Datastore({"a/b": 1, "a/c": 2})
+        nested = Datastore({"a": {"b": 1, "c": 2}})
+        self.assertEqual(flat.read(), nested.read())
+
+    async def test_read_since_gives_every_change_after_an_etag_except_the_clients_own(self):
+        await self.ds.write("mix/aux/0/matrix/fader", {"value": 0.1}, client_id=1)
+        await self.ds.write("mix/aux/0/matrix/pan", {"value": 0.2}, client_id=2)
+        await self.ds.write("mix/aux/0/matrix/fader", {"value": 0.3}, client_id=2)
+        await self.ds.write("mix/chan/0/matrix/aux/0/send", {"value": 0.9}, client_id=3)
+        # a client at etag 0 that wrote nothing hears about all of it, the latest value of each
+        self.assertEqual(self.ds.read_since(0), {
+            "mix/aux/0/matrix/fader": 0.3,
+            "mix/aux/0/matrix/pan": 0.2,
+            "mix/chan/0/matrix/aux/0/send": 0.9,
+        })
+        # client 2's own writes are left out
+        self.assertEqual(self.ds.read_since(0, client_id=2), {
+            "mix/aux/0/matrix/fader": 0.1,
+            "mix/chan/0/matrix/aux/0/send": 0.9,
+        })
+        # only what is under the path, with keys relative to it
+        self.assertEqual(self.ds.read_since(0, path="mix/aux/0"), {
+            "matrix/fader": 0.3,
+            "matrix/pan": 0.2,
+        })
+        # and only what came after the client's etag
+        self.assertEqual(self.ds.read_since(3), {"mix/chan/0/matrix/aux/0/send": 0.9})
+        self.assertEqual(self.ds.read_since(4), {})
+
+    async def test_read_since_says_when_the_history_has_run_out(self):
+        from motu_server import datastore as module
+        ds = Datastore({"a": 0})
+        for n in range(module.HISTORY_LIMIT + 5):
+            await ds.write("a", {"value": n})
+        self.assertIsNone(ds.read_since(0))
+        self.assertEqual(ds.read_since(module.HISTORY_LIMIT + 4), {"a": module.HISTORY_LIMIT + 4})

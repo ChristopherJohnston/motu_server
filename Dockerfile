@@ -10,9 +10,11 @@ ENV APP_HOME=/app
 WORKDIR $APP_HOME
 COPY . .
 
-# Install production dependencies.
-RUN pip install --no-cache-dir -r requirements.txt
+# Install this repository's own package (not the published one), so the image runs the code that is here.
+RUN pip install --no-cache-dir ./src
 
 EXPOSE 8080
 
-CMD ["python", "run", "--no-register", "--datastore", "./datastore.json"]
+# STRICT=1 refuses writes the device would refuse. PROFILE picks another interface (see src/package/motu_server/profiles).
+ENV PROFILE=studio-1248
+CMD ["python", "run", "--no-register"]

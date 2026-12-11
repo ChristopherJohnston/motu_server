@@ -12,9 +12,11 @@ def main():
     )
     parser.add_argument('--discoveryname', type=str, help="The name of the server for MOTU device discovery.")
     parser.add_argument('--no-register', dest="register_server", action="store_false", help="Do not register for MOTU device discovery")
-    parser.add_argument('--datastore', type=str, help="The path to the datastore")
+    parser.add_argument('--datastore', type=str, help="The path to a datastore file to load (flat or nested json)")
+    parser.add_argument('--profile', type=str, help="Emulate a ready-made interface instead: see motu_server.profiles (e.g. studio-1248)")
+    parser.add_argument('--strict', dest="strict", action="store_true", help="Refuse writes the device would refuse: read-only or unknown paths, keys a channel does not have, wrong types and out-of-range values. Also set by STRICT=1")
     parser.add_argument('--port', type=int, help="The port to listen on")
-    parser.set_defaults(datastore=None, port=None, discoveryname="Motu Test Server", register_server=True)
+    parser.set_defaults(datastore=None, profile=None, strict=False, port=None, discoveryname="Motu Test Server", register_server=True)
     args = parser.parse_args()
 
     try:
@@ -24,6 +26,8 @@ def main():
             register_server=args.register_server,
             discovery_name=args.discoveryname,
             datastore=args.datastore,
+            profile=args.profile or os.environ.get("PROFILE") or None,
+            strict=args.strict or os.environ.get("STRICT", "") not in ("", "0", "false"),
             port=port
         ))
     except KeyboardInterrupt:

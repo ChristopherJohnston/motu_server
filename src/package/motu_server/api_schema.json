@@ -1,0 +1,1870 @@
+[
+ {
+  "path": "uid",
+  "type": "string",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/caps/avb",
+  "type": "semver_opt",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/caps/router",
+  "type": "semver_opt",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/caps/mixer",
+  "type": "semver_opt",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/devs",
+  "type": "string_list",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/entity_model_id_h32",
+  "type": "int",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/entity_model_id_l32",
+  "type": "int",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/entity_name",
+  "type": "string",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/model_name",
+  "type": "string",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/hostname",
+  "type": "string_opt",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/master_clock/capable",
+  "type": "int_bool",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/master_clock/uid",
+  "type": "string_opt",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/vendor_name",
+  "type": "string",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/firmware_version",
+  "type": "string",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/serial_number",
+  "type": "string",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/controller_ignore",
+  "type": "int_bool",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/acquired_id",
+  "type": "string",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/motu.mdns.type",
+  "type": "string_opt",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/apiversion",
+  "type": "semver_opt",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/url",
+  "type": "string_opt",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/current_configuration",
+  "type": "int",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/cfg/<index>/object_name",
+  "type": "string",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/cfg/<index>/identify",
+  "type": "int_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/cfg/<index>/current_sampling_rate",
+  "type": "int",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/cfg/<index>/sample_rates",
+  "type": "int_list",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/cfg/<index>/clock_source_index",
+  "type": "int",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/cfg/<index>/clock_sources/num",
+  "type": "int",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/cfg/<index>/clock_sources/<index>/object_name",
+  "type": "string",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/cfg/<index>/clock_sources/<index>/type",
+  "type": "string",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/cfg/<index>/clock_sources/<index>/stream_id",
+  "type": "int_opt",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/cfg/<index>/<input_or_output>_streams/num",
+  "type": "int",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/cfg/<index>/<input_or_output>_streams/<index>/object_name",
+  "type": "string",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/cfg/<index>/<input_or_output>_streams/<index>/num_ch",
+  "type": "int",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "avb/<uid>/cfg/<index>/input_streams/<index>/talker",
+  "type": "string_pair",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/clockLocked",
+  "type": "int_bool",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/wordClockMode",
+  "type": "string",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/wordClockThru",
+  "type": "string",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/smuxPerBank",
+  "type": "int_bool",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/vlimit/lookahead",
+  "type": "int_bool_opt",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/enableHostVolControls",
+  "type": "int_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/maxUSBToHost",
+  "type": "int",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/<ibank_or_obank>/<index>/name",
+  "type": "string",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/<ibank_or_obank>/<index>/maxCh",
+  "type": "int",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/<ibank_or_obank>/<index>/numCh",
+  "type": "int",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/<ibank_or_obank>/<index>/userCh",
+  "type": "int",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/<ibank_or_obank>/<index>/calcCh",
+  "type": "int",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/<ibank_or_obank>/<index>/smux",
+  "type": "string",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/ibank/<index>/madiClock",
+  "type": "string",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/obank/<index>/madiClock",
+  "type": "string",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/ibank/<index>/madiFormat",
+  "type": "int",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/obank/<index>/madiFormat",
+  "type": "int",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/<ibank_or_obank>/<index>/ch/<index>/name",
+  "type": "string",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/obank/<index>/ch/<index>/src",
+  "type": "int_pair_opt",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/<ibank_or_obank>/<index>/ch/<index>/phase",
+  "type": "int_bool_opt",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/<ibank_or_obank>/<index>/ch/<index>/pad",
+  "type": "int_bool_opt",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/ibank/<index>/ch/<index>/48V",
+  "type": "int_bool_opt",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/ibank/<index>/ch/<index>/vlLimit",
+  "type": "int_bool_opt",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/ibank/<index>/ch/<index>/vlClip",
+  "type": "int_bool_opt",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/<ibank_or_obank>/<index>/ch/<index>/trim",
+  "type": "int_opt",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/<ibank_or_obank>/<index>/ch/<index>/trimRange",
+  "type": "int_pair_opt",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/<ibank_or_obank>/<index>/ch/<index>/stereoTrim",
+  "type": "int_opt",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/<ibank_or_obank>/<index>/ch/<index>/stereoTrimRange",
+  "type": "int_pair_opt",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "ext/<ibank_or_obank>/<index>/ch/<index>/connection",
+  "type": "int_bool_opt",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/ctrls/dsp/usage",
+  "type": "int",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/ctrls/<effect_resource>/avail",
+  "type": "int_bool_opt",
+  "perm": "r",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/chan/<index>/matrix/aux/<index>/send",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 4.0,
+  "unit": "linear"
+ },
+ {
+  "path": "mix/chan/<index>/matrix/group/<index>/send",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 4.0,
+  "unit": "linear"
+ },
+ {
+  "path": "mix/chan/<index>/matrix/reverb/<index>/send",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 4.0,
+  "unit": "linear"
+ },
+ {
+  "path": "mix/chan/<index>/matrix/aux/<index>/pan",
+  "type": "real",
+  "perm": "rw",
+  "min": -1.0,
+  "max": 1.0,
+  "unit": "pan"
+ },
+ {
+  "path": "mix/chan/<index>/matrix/group/<index>/pan",
+  "type": "real",
+  "perm": "rw",
+  "min": -1.0,
+  "max": 1.0,
+  "unit": "pan"
+ },
+ {
+  "path": "mix/chan/<index>/matrix/reverb/<index>/pan",
+  "type": "real",
+  "perm": "rw",
+  "min": -1.0,
+  "max": 1.0,
+  "unit": "pan"
+ },
+ {
+  "path": "mix/chan/<index>/hpf/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/chan/<index>/hpf/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/chan/<index>/eq/highshelf/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/chan/<index>/eq/highshelf/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/chan/<index>/eq/highshelf/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/chan/<index>/eq/highshelf/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/chan/<index>/eq/highshelf/mode",
+  "type": "real_enum",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/chan/<index>/eq/mid1/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/chan/<index>/eq/mid1/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/chan/<index>/eq/mid1/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/chan/<index>/eq/mid1/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/chan/<index>/eq/mid2/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/chan/<index>/eq/mid2/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/chan/<index>/eq/mid2/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/chan/<index>/eq/mid2/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/chan/<index>/eq/lowshelf/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/chan/<index>/eq/lowshelf/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/chan/<index>/eq/lowshelf/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/chan/<index>/eq/lowshelf/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/chan/<index>/eq/lowshelf/mode",
+  "type": "real_enum",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/chan/<index>/gate/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/chan/<index>/gate/release",
+  "type": "real",
+  "perm": "rw",
+  "min": 50.0,
+  "max": 2000.0,
+  "unit": "ms"
+ },
+ {
+  "path": "mix/chan/<index>/gate/threshold",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 1.0,
+  "unit": "linear"
+ },
+ {
+  "path": "mix/chan/<index>/gate/attack",
+  "type": "real",
+  "perm": "rw",
+  "min": 10.0,
+  "max": 500.0,
+  "unit": "ms"
+ },
+ {
+  "path": "mix/chan/<index>/comp/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/chan/<index>/comp/release",
+  "type": "real",
+  "perm": "rw",
+  "min": 10.0,
+  "max": 2000.0,
+  "unit": "ms"
+ },
+ {
+  "path": "mix/chan/<index>/comp/threshold",
+  "type": "real",
+  "perm": "rw",
+  "min": -40.0,
+  "max": 0.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/chan/<index>/comp/ratio",
+  "type": "real",
+  "perm": "rw",
+  "min": 1.0,
+  "max": 10.0,
+  "unit": null
+ },
+ {
+  "path": "mix/chan/<index>/comp/attack",
+  "type": "real",
+  "perm": "rw",
+  "min": 10.0,
+  "max": 100.0,
+  "unit": "ms"
+ },
+ {
+  "path": "mix/chan/<index>/comp/trim",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/chan/<index>/comp/peak",
+  "type": "real_enum",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/chan/<index>/matrix/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/chan/<index>/matrix/solo",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/chan/<index>/matrix/mute",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/chan/<index>/matrix/pan",
+  "type": "real",
+  "perm": "rw",
+  "min": -1.0,
+  "max": 1.0,
+  "unit": "pan"
+ },
+ {
+  "path": "mix/chan/<index>/matrix/fader",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 4.0,
+  "unit": "linear"
+ },
+ {
+  "path": "mix/main/<index>/eq/highshelf/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/main/<index>/eq/highshelf/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/main/<index>/eq/highshelf/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/main/<index>/eq/highshelf/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/main/<index>/eq/highshelf/mode",
+  "type": "real_enum",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/main/<index>/eq/mid1/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/main/<index>/eq/mid1/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/main/<index>/eq/mid1/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/main/<index>/eq/mid1/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/main/<index>/eq/mid2/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/main/<index>/eq/mid2/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/main/<index>/eq/mid2/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/main/<index>/eq/mid2/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/main/<index>/eq/lowshelf/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/main/<index>/eq/lowshelf/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/main/<index>/eq/lowshelf/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/main/<index>/eq/lowshelf/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/main/<index>/eq/lowshelf/mode",
+  "type": "real_enum",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/main/<index>/leveler/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/main/<index>/leveler/makeup",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 100.0,
+  "unit": "%"
+ },
+ {
+  "path": "mix/main/<index>/leveler/reduction",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 100.0,
+  "unit": "%"
+ },
+ {
+  "path": "mix/main/<index>/leveler/limit",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/main/<index>/matrix/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/main/<index>/matrix/mute",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/main/<index>/matrix/fader",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 4.0,
+  "unit": "linear"
+ },
+ {
+  "path": "mix/aux/<index>/eq/highshelf/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/aux/<index>/eq/highshelf/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/aux/<index>/eq/highshelf/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/aux/<index>/eq/highshelf/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/aux/<index>/eq/highshelf/mode",
+  "type": "real_enum",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/aux/<index>/eq/mid1/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/aux/<index>/eq/mid1/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/aux/<index>/eq/mid1/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/aux/<index>/eq/mid1/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/aux/<index>/eq/mid2/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/aux/<index>/eq/mid2/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/aux/<index>/eq/mid2/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/aux/<index>/eq/mid2/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/aux/<index>/eq/lowshelf/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/aux/<index>/eq/lowshelf/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/aux/<index>/eq/lowshelf/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/aux/<index>/eq/lowshelf/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/aux/<index>/eq/lowshelf/mode",
+  "type": "real_enum",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/aux/<index>/matrix/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/aux/<index>/matrix/prefader",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/aux/<index>/matrix/panner",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/aux/<index>/matrix/mute",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/aux/<index>/matrix/fader",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 4.0,
+  "unit": "linear"
+ },
+ {
+  "path": "mix/group/<index>/matrix/aux/<index>/send",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 4.0,
+  "unit": "linear"
+ },
+ {
+  "path": "mix/group/<index>/matrix/reverb/<index>/send",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 4.0,
+  "unit": "linear"
+ },
+ {
+  "path": "mix/group/<index>/eq/highshelf/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/group/<index>/eq/highshelf/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/group/<index>/eq/highshelf/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/group/<index>/eq/highshelf/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/group/<index>/eq/highshelf/mode",
+  "type": "real_enum",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/group/<index>/eq/mid1/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/group/<index>/eq/mid1/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/group/<index>/eq/mid1/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/group/<index>/eq/mid1/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/group/<index>/eq/mid2/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/group/<index>/eq/mid2/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/group/<index>/eq/mid2/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/group/<index>/eq/mid2/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/group/<index>/eq/lowshelf/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/group/<index>/eq/lowshelf/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/group/<index>/eq/lowshelf/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/group/<index>/eq/lowshelf/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/group/<index>/eq/lowshelf/mode",
+  "type": "real_enum",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/group/<index>/leveler/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/group/<index>/leveler/makeup",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 100.0,
+  "unit": "%"
+ },
+ {
+  "path": "mix/group/<index>/leveler/reduction",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 100.0,
+  "unit": "%"
+ },
+ {
+  "path": "mix/group/<index>/leveler/limit",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/group/<index>/matrix/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/group/<index>/matrix/solo",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/group/<index>/matrix/prefader",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/group/<index>/matrix/panner",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/group/<index>/matrix/mute",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/group/<index>/matrix/fader",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 4.0,
+  "unit": "linear"
+ },
+ {
+  "path": "mix/reverb/<index>/matrix/aux/<index>/send",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 4.0,
+  "unit": "linear"
+ },
+ {
+  "path": "mix/reverb/<index>/matrix/reverb/<index>/send",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 4.0,
+  "unit": "linear"
+ },
+ {
+  "path": "mix/reverb/<index>/eq/highshelf/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/reverb/<index>/eq/highshelf/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/reverb/<index>/eq/highshelf/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/reverb/<index>/eq/highshelf/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/reverb/<index>/eq/highshelf/mode",
+  "type": "real_enum",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/reverb/<index>/eq/mid1/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/reverb/<index>/eq/mid1/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/reverb/<index>/eq/mid1/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/reverb/<index>/eq/mid1/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/reverb/<index>/eq/mid2/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/reverb/<index>/eq/mid2/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/reverb/<index>/eq/mid2/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/reverb/<index>/eq/mid2/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/reverb/<index>/eq/lowshelf/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/reverb/<index>/eq/lowshelf/freq",
+  "type": "int",
+  "perm": "rw",
+  "min": 20.0,
+  "max": 20000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/reverb/<index>/eq/lowshelf/gain",
+  "type": "real",
+  "perm": "rw",
+  "min": -20.0,
+  "max": 20.0,
+  "unit": "dB"
+ },
+ {
+  "path": "mix/reverb/<index>/eq/lowshelf/bw",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.01,
+  "max": 3.0,
+  "unit": "octaves"
+ },
+ {
+  "path": "mix/reverb/<index>/eq/lowshelf/mode",
+  "type": "real_enum",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/reverb/<index>/leveler/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/reverb/<index>/leveler/makeup",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 100.0,
+  "unit": "%"
+ },
+ {
+  "path": "mix/reverb/<index>/leveler/reduction",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 100.0,
+  "unit": "%"
+ },
+ {
+  "path": "mix/reverb/<index>/leveler/limit",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/reverb/<index>/matrix/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/reverb/<index>/matrix/solo",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/reverb/<index>/matrix/prefader",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/reverb/<index>/matrix/panner",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/reverb/<index>/matrix/mute",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/reverb/<index>/matrix/fader",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 4.0,
+  "unit": "linear"
+ },
+ {
+  "path": "mix/reverb/<index>/reverb/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/reverb/<index>/reverb/reverbtime",
+  "type": "int",
+  "perm": "rw",
+  "min": 100.0,
+  "max": 60000.0,
+  "unit": "ms"
+ },
+ {
+  "path": "mix/reverb/<index>/reverb/hf",
+  "type": "int",
+  "perm": "rw",
+  "min": 500.0,
+  "max": 15000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/reverb/<index>/reverb/mf",
+  "type": "int",
+  "perm": "rw",
+  "min": 500.0,
+  "max": 15000.0,
+  "unit": "Hz"
+ },
+ {
+  "path": "mix/reverb/<index>/reverb/predelay",
+  "type": "int",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 500.0,
+  "unit": "ms"
+ },
+ {
+  "path": "mix/reverb/<index>/reverb/mfratio",
+  "type": "int",
+  "perm": "rw",
+  "min": 1.0,
+  "max": 100.0,
+  "unit": "%"
+ },
+ {
+  "path": "mix/reverb/<index>/reverb/hfratio",
+  "type": "int",
+  "perm": "rw",
+  "min": 1.0,
+  "max": 100.0,
+  "unit": "%"
+ },
+ {
+  "path": "mix/reverb/<index>/reverb/tailspread",
+  "type": "int",
+  "perm": "rw",
+  "min": -100.0,
+  "max": 100.0,
+  "unit": "%"
+ },
+ {
+  "path": "mix/reverb/<index>/reverb/mod",
+  "type": "int",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 100.0,
+  "unit": "%"
+ },
+ {
+  "path": "mix/monitor/<index>/matrix/enable",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/monitor/<index>/matrix/mute",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/monitor/<index>/matrix/fader",
+  "type": "real",
+  "perm": "rw",
+  "min": 0.0,
+  "max": 4.0,
+  "unit": "linear"
+ },
+ {
+  "path": "mix/monitor/<index>/assign",
+  "type": "int",
+  "perm": "rw",
+  "min": -2.0,
+  "max": 4096.0,
+  "unit": null
+ },
+ {
+  "path": "mix/monitor/<index>/override",
+  "type": "int",
+  "perm": "rw",
+  "min": -1.0,
+  "max": 4096.0,
+  "unit": null
+ },
+ {
+  "path": "mix/monitor/<index>/auto",
+  "type": "real_bool",
+  "perm": "rw",
+  "min": null,
+  "max": null,
+  "unit": null
+ },
+ {
+  "path": "mix/monitor/<index>/solocount",
+  "type": "int",
+  "perm": "r",
+  "note": "the number of soloed strips; the device updates it when a solo changes",
+  "observed": true
+ },
+ {
+  "path": "ext/presets/load",
+  "type": "int",
+  "perm": "rw",
+  "note": "write a preset id to load it",
+  "observed": true
+ },
+ {
+  "path": "ext/presets/device",
+  "type": "string_list",
+  "perm": "r",
+  "note": "id:name pairs of global presets",
+  "observed": true
+ },
+ {
+  "path": "ext/presets/user",
+  "type": "string_list",
+  "perm": "r",
+  "note": "id:name:kind triples",
+  "observed": true
+ }
+]
