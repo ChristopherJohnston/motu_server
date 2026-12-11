@@ -36,6 +36,18 @@ With `--strict` (or `STRICT=1`) it refuses what a client should not be doing, wi
 
 Some of this was seen on a real 1248 rather than documented: the solo count, `ext/presets/*`, and how a preset replaces state. They are marked "observed" in the schema.
 
+## Setup page and demo mode
+
+Open the server's address in a browser (`http://localhost:8888/`). The page lets you pick the interface and reset it, switch strict mode on a running emulator, and edit what a client would: channel names, preamp gain, 48V, pad and phase, faders, pan, mute and solo. It is a client of the same `/datastore` API as any other, so what it shows is what a client sees.
+
+**Demo mode** makes the interface play itself, like a digital console on a shop floor: faders drift, pans sweep, a few channels mute and unmute, one channel is soloed now and then (so the solo count follows), and the mic preamp gains wander by a few dB. The moves are written through the normal write path, so clients get them over the long poll, and in strict mode they are checked like any other write. Start and stop it from the page, or:
+
+```
+curl -X POST localhost:8888/admin/demo -d '{"action":"start","speed":2,"features":["faders","pans","mutes"]}'
+```
+
+Features are `faders`, `pans`, `mutes`, `solos` and `gains`. The setup page's other calls are `GET /admin/state`, `POST /admin/profile` (`{"profile": "studio-1248", "strict": false}`, which also resets) and `POST /admin/strict`.
+
 ## Profiles
 
 `--profile` (or `PROFILE=`) starts from a ready-made interface. `studio-1248` is a 1248 with an 8PreES, a Stage B-16 and a 24Ai on its AVB network: about 7,000 keys with the preamp controls (trim, 48V, pad, phase), routing, the monitor section and two global presets. It was captured from a real interface, with the device ids and addresses replaced by made-up ones (`tools/sanitise_capture.py`).

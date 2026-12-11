@@ -4,8 +4,10 @@ import logging
 import json
 import datetime
 from typing import Optional
+from motu_server.admin import handlers as admin_handlers
 from motu_server.behaviours import DeviceModel
 from motu_server.datastore import Datastore, WriteRejected
+from motu_server.demo import Demo
 from motu_server.profiles import default_presets, load_profile
 from motu_server.zeroconf_registration import MotuZeroConfRegistration
 
@@ -28,6 +30,18 @@ class ServerObjects:
     """
     datastore: Datastore = Datastore()
     clients: dict[int, dict] = {}
+    demo: Optional[Demo] = None
+    profile: Optional[str] = None
+    strict: bool = False
+
+    @classmethod
+    async def load(cls, profile: str, strict: bool) -> None:
+        """Become another interface, in place: clients long-polling are woken and sent everything again."""
+        flat = load_profile(profile)
+        if cls.demo:
+            cls.demo.stop()
+        await cls.datastore.replace(flat, DeviceModel(strict=strict, presets=default_presets(flat)))
+        cls.profile, cls.strict = profile, strict
 
 
 def setupDatastore(
@@ -39,11 +53,15 @@ def setupDatastore(
     Sets up an initial datastore for use by the server: a named profile (a captured interface, with the
     global presets it offers), or a datastore file. With strict, writes the device would refuse are refused.
     """
+    if ServerObjects.demo:
+        ServerObjects.demo.stop()
     if profile:
         flat = load_profile(profile)
         ServerObjects.datastore = Datastore(flat, DeviceModel(strict=strict, presets=default_presets(flat)))
     else:
         ServerObjects.datastore = Datastore(path, DeviceModel(strict=strict))
+    ServerObjects.profile, ServerObjects.strict = profile, strict
+    ServerObjects.demo = Demo(ServerObjects.datastore)
     ServerObjects.clients = {}
 
 
@@ -188,7 +206,8 @@ class DatastoreHandler(tornado.web.RequestHandler):
 def make_app() -> tornado.web.Application:
     return tornado.web.Application([
         (r"/datastore[/]*(.*)", DatastoreHandler),
-        ("/apiversion", ApiVersionHandler)
+        ("/apiversion", ApiVersionHandler),
+        *admin_handlers(ServerObjects),
     ])
 
 

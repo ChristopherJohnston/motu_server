@@ -106,6 +106,7 @@ class Datastore:
         self.datastoreLock = Lock()
         self.model = model
         self.changes: deque[Change] = deque(maxlen=HISTORY_LIMIT)
+        self._floor = 0  # eTags below this predate a replace(): clients holding one get everything again
 
         self._data: dict[str, Any] = {}
 
@@ -201,7 +202,7 @@ class Datastore:
         Everything under path that changed after the given eTag, apart from changes made by client_id, the
         latest value of each. None if the history no longer reaches back that far.
         """
-        if self.changes and self.changes[0].etag > etag + 1:
+        if etag < self._floor or (self.changes and self.changes[0].etag > etag + 1):
             return None
         merged: dict[str, Any] = {}
         for change in self.changes:
@@ -234,3 +235,14 @@ class Datastore:
             self._data.update(updates)
             etag = await self.etag.increment(client_id)
             self.changes.append(Change(etag, client_id, updates))
+
+    async def replace(self, state: DatastoreDict, model: Optional[Model]=None) -> None:
+        """
+        Swap the whole state (and the device model with it), as loading another interface would. Long-polling
+        clients are woken and, as their history is gone, sent everything.
+        """
+        async with self.datastoreLock:
+            self._data = self._flatten_tree(state)
+            self.model = model
+            self.changes.clear()
+            self._floor = await self.etag.increment(None)
