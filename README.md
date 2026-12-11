@@ -52,7 +52,15 @@ Features are `faders`, `pans`, `mutes`, `solos` and `gains`. The setup page's ot
 
 `GET /meters?meters=mix/level:mix/comp:mix/gate:mix/leveler:ext/input` is served in the format of a real 1248's, which was found by polling one with test tones (see `meters.py` for the layout): a json object with an array of integers for each key, linear amplitude (`ext/input` is x255, `mix/level` x1000, so -6 dBFS reads 128 and 501), `mix/level/0` to `14` a ring of the last second's slots, and the ETag a clock. The levels follow the mixer: a channel's fader, pan, mute, solo and sends decide what reaches the main, aux and monitor entries.
 
-What is playing is chosen on the setup page or with `POST /admin/meters` (`{"mode": "silent" | "tone" | "demo", "level": 0.5}`): silence, a tone from the first two computer channels to calibrate a client against, or music-like levels, which the demo starts by itself (its `meters` feature).
+The levels flow as they do on the device, so the emulator can be used to check a client's input metering and calibration. An analog input has a level at its connector in dBu, and its trim (and a mic's pad) turn that into the dBFS the converter reads (from the specifications: a line input's 0 dBFS is 24 dBu less its trim, a mic's is 4 dBu, plus 20 with its pad in, less its gain). Each mixer channel is patched from an input (`ext/obank/<Mix In>/ch/n/src`), its Post FX level is that input's level before the fader, and mute, fader, pan and sends make the main, aux and monitor levels. So moving a trim on the setup page moves the input meter, the channel meter and the buses together. `ext/input` rounds to the nearest whole number and stops at 255; `mix/level` truncates and is not clipped (the mixer has headroom, and the real device read 1,400 on main and almost 5,000 on an aux with a +12 dB send). A request for a `meters` group the device does not have (anything but `ext/input`, `mix/level`, `mix/comp`, `mix/gate` and `mix/leveler`) is left unanswered for 20 seconds, as the device does.
+
+What is playing is chosen on the setup page or with `POST /admin/meters`:
+
+```
+{"mode": "silent" | "tone" | "demo", "level": 0.5, "dbu": null, "inputs": ["6:0", "6:1"]}
+```
+
+`tone` plays on the listed inputs (`bank:channel`; the default is the computer's first two): `level` is the amplitude of a tone on a digital input, and `dbu`, when set, the level at the connector of a tone on an analog input, such as `{"mode": "tone", "inputs": ["2:0"], "dbu": 0}` for 0 dBu on Analog 1. `demo` gives every input music-like levels (analog inputs at mic and line levels at their connectors), and the demo starts it by itself (its `meters` feature).
 
 ## Profiles
 

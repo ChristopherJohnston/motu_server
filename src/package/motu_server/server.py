@@ -8,11 +8,14 @@ from motu_server.admin import handlers as admin_handlers
 from motu_server.behaviours import DeviceModel
 from motu_server.datastore import Datastore, WriteRejected
 from motu_server.demo import Demo
-from motu_server.meters import Meters
+from motu_server.meters import KNOWN_GROUPS, Meters
 from motu_server.profiles import default_presets, load_profile
 from motu_server.zeroconf_registration import MotuZeroConfRegistration
 
 logger = logging.getLogger(__name__)
+
+# The real interface leaves a request for a meters group it has not got unanswered (a client's timeout ends it).
+UNKNOWN_GROUP_HOLD = 20.0
 
 
 logging.basicConfig(
@@ -88,6 +91,8 @@ class MetersHandler(tornado.web.RequestHandler):
     async def get(self):
         meters = ServerObjects.meters
         groups = [g for g in self.get_argument("meters", "").split(":") if g]
+        if any(group not in KNOWN_GROUPS for group in groups):
+            await asyncio.sleep(UNKNOWN_GROUP_HOLD)
         self.set_header("ETag", str(meters.etag()))
         self.write(json.dumps(meters.render(groups)) if groups else "")
 
