@@ -56,7 +56,7 @@ Each slot has 70 entries, in the order of the mixer's own input banks (their `ca
 | 54 to 67 | **aux**, one entry per channel: aux *k* is 54 + *k*, and a stereo pair (`mix/aux/k/config/format` `2:0` and `2:1`) is two entries |
 | 68, 69 | **monitor** left and right |
 
-A mono channel feeding the main shows on the main at its level through its fader, send and pan. An aux send of +12 dB through a
+A bus entry is the sum of what feeds it, with each channel's **fader and send** (and pan on the main) already applied, but **not the bus's own fader**: with a tone running through channel 3 into aux 4, the aux 4 entry read Post FX (125) x the channel's fader (0.480) x its send (0.446) = 27, and moving aux 4's own fader from 1.0 to 0.5 did not move it (nor main or monitor). A client that shows a bus meter after the bus's fader multiplies by it itself, as it does for a channel through its own fader. An aux send of +12 dB through a
 full-scale tone read about 4,900 (the entries are not clipped: the mixer has headroom). Mute makes the main and aux entries
 zero, and leaves the channel's Post FX entry alone.
 

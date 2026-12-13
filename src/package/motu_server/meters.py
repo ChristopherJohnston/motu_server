@@ -130,7 +130,7 @@ class Meters:
 
     def _mix(self, t: float, count: int) -> dict[int, list[float]]:
         """What the mixer's own banks carry at time t, from the inputs the channels are patched from and the datastore's
-        faders, mutes, sends and solos. The levels are not clipped: the mixer has headroom."""
+        channel faders, mutes, sends and solos, before the buses' own faders. The levels are not clipped: the mixer has headroom."""
         v = self.store.value
         mix_in = self._mix_in()
         patched = [self._channel_input(mix_in, n) for n in range(count)]
@@ -147,8 +147,8 @@ class Meters:
             main[1] += out * send * math.sin((pan + 1) * math.pi / 4)
             for k in range(14):
                 aux[k] += out * float(v(f"mix/chan/{n}/matrix/aux/{k}/send", 0))
-        gain = float(v("mix/main/0/matrix/fader", 1))
-        main = [m * gain for m in main]
+        # the buses' own faders are not in these levels (a client multiplies by them, as the Touch Console does): moving an aux's
+        # fader on a 1248 did not move its meter entries, and the main is the same
         if solos:  # the monitor hears the soloed channels instead of the main mix
             hear = sum(post[n] * float(v(f"mix/chan/{n}/matrix/fader", 0)) for n in solos) * math.cos(math.pi / 4)
             monitor = [hear, hear]

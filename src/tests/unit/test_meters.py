@@ -219,3 +219,15 @@ class UnknownGroupTests(tornado.testing.AsyncHTTPTestCase):
         self.assertEqual((status["inputs"], status["dbu"]), (["2:0"], 0.0))
         bad = self.fetch("/admin/meters", method="POST", body=json.dumps({"inputs": ["analog 1"]}), raise_error=False)
         self.assertEqual(bad.code, 400)
+
+
+class BusFaderTests(unittest.TestCase):
+    def test_the_levels_on_a_bus_are_before_its_own_fader_but_through_the_channels_fader_and_send(self):
+        # checked on a 1248: moving an aux's fader did not move its meter entries; a channel's fader and send are in them
+        m = meters("tone", 1.0, **{"mix/chan/2/matrix/fader": 0.5, "mix/chan/2/matrix/aux/4/send": 0.5, "mix/aux/4/matrix/fader": 1.0, "mix/main/0/matrix/fader": 1.0})
+        read = lambda: m.render(["mix/level"], now=5.0)["mix/level/0"]  # noqa: E731
+        before = read()
+        self.assertEqual(before[58], 250)  # aux 4: the channel's 1.0 x 0.5 (fader) x 0.5 (send) = 0.25
+        m.store._data["mix/aux/4/matrix/fader"] = 0.1
+        m.store._data["mix/main/0/matrix/fader"] = 0.1
+        self.assertEqual(read(), before)  # neither bus fader moves a thing
