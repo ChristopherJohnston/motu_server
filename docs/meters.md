@@ -21,10 +21,12 @@ GET http://<interface>/meters?meters=mix/gate:mix/comp:mix/level:mix/leveler:ext
   request with no `meters` argument returns an empty body.
 - The reply is JSON: one array of integers for each key the groups expand to (see below). The response has the headers
   `Content-Type: application/json`, `Cache-Control: no-cache`, and `Date` as 1 January 1970 (the interface has no clock).
-- It is **polled**, not long-polled: a request with `If-None-Match` is answered at once. The `ETag` is a clock, about 85 ticks a
-  second, and rises on every request (it is not a change counter). The Touch Console polls constantly (tens of times a second);
-  a poll of 8 to 10 Hz is plenty for a meter, and a client that polls this much has to send only what changed on to its own clients
-  (see the [websocket bridge](https://github.com/ChristopherJohnston/motu_websocket_bridge)'s `/meters`).
+- It is **polled**, not long-polled, and it is a **delta feed**: the `ETag` is a clock, about 85 ticks a second, and rises on every
+  request. A request that carries the last `ETag` in `If-None-Match` is answered at once with only what has come since: the
+  `mix/level` frames written after that ETag (about one per 5.5 ticks), and `ext/input` only if it has changed. A plain request
+  (or one more than about a second behind) gets all 15 frames. The Touch Console polls this way, again as soon as an answer
+  arrives, and takes a step for each frame; a poll of 8 to 10 Hz is plenty for a meter. The
+  [websocket bridge](https://github.com/ChristopherJohnston/motu_websocket_bridge)'s `/meters` does it and passes each frame on in order.
 
 ## The groups
 
@@ -36,13 +38,17 @@ GET http://<interface>/meters?meters=mix/gate:mix/comp:mix/level:mix/leveler:ext
 | `mix/gate/level` | 44 | 0 | per channel. Only the idle value has been seen |
 | `mix/leveler/gain` | 5 | 1000 | the main, group and reverb levelers. Only the idle value has been seen |
 
-### `mix/level`: a ring of the last second
+### `mix/level`: frames, 15 to a ring
 
-The 15 keys are **not** 15 different meters. They are a ring buffer of the last 15 readings, about 64 ms apart. Between two polls
-only **one** slot changes: the next in the ring, so a new slot is rewritten about 15 times a second (about 5.5 ETag ticks each).
-Muting a channel makes its entries clear one slot at a time over about a second. The newest slot is the one that has just
-changed, which the interface does not say: a client sees it by comparing with its last poll. *Inferred*: the Touch Console's peak
-hold is the loudest value of the ring, and its bar is the newest slot.
+The 15 keys are **not** 15 different meters. Each is a **frame**: a reading of the mixer's levels, written about every 64 ms
+(15.6 a second) into a ring of 15, so `mix/level/<n>` holds the frame written when the counter was *n* modulo 15. A response
+lists the frames it has **in the order they were written, oldest first: the last key is the newest** (for example `11, 12, 13,
+14, 0, 1 ... 10`). With `If-None-Match` it has only the frames since the ETag you quote (usually one or two at 8 Hz); a client
+steps its meters once for each frame, so that it moves the same at any poll rate. Muting a channel makes its entries clear one
+frame at a time over about a second.
+
+The Touch Console takes the loudest value of an entry over the frames in an update, lifts its meter to it at once, and lets the
+meter fall by a fixed part (x0.6) for each frame; its peak is held for 45 frames (about 2.9 s) before it falls the same way.
 
 Each slot has 70 entries, in the order of the mixer's own input banks (their `calcCh`, the number of channels in use, from
 `ext/ibank/<n>/calcCh`):

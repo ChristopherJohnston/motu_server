@@ -1,6 +1,7 @@
 """
 Tests for the /meters endpoint, against what a real 1248 was seen to serve with test tones.
 """
+import asyncio
 import json
 import unittest
 
@@ -231,3 +232,73 @@ class BusFaderTests(unittest.TestCase):
         m.store._data["mix/aux/4/matrix/fader"] = 0.1
         m.store._data["mix/main/0/matrix/fader"] = 0.1
         self.assertEqual(read(), before)  # neither bus fader moves a thing
+
+
+class DeltaTests(unittest.TestCase):
+    """A request that carries the last ETag in If-None-Match gets only the frames written since, oldest first."""
+
+    def keys(self, out):
+        return [int(k.rsplit("/", 1)[1]) for k in out if k.startswith("mix/level/")]
+
+    def test_the_whole_ring_comes_in_the_order_it_was_written_ending_with_the_newest(self):
+        m = meters("demo")
+        out = m.render(["mix/level"], now=10.0)
+        newest = int(10.0 * 15.5)
+        self.assertEqual(self.keys(out), [n % 15 for n in range(newest - 14, newest + 1)])
+        self.assertEqual(self.keys(out)[-1], newest % 15)
+
+    def test_a_request_with_an_etag_gets_only_the_frames_since(self):
+        m = meters("demo")
+        first = m.etag(now=10.0)
+        out = m.render(["mix/level"], now=10.0 + 0.3, since=first)
+        keys = self.keys(out)
+        self.assertTrue(3 <= len(keys) <= 6, keys)  # about 15.5 frames a second
+        newest = int(10.3 * 15.5)
+        self.assertEqual(keys[-1], newest % 15)
+        self.assertEqual(keys, [(newest - len(keys) + 1 + i) % 15 for i in range(len(keys))])  # consecutive and in order
+
+    def test_the_frames_are_the_levels_at_the_time_they_were_written(self):
+        m = meters("demo")
+        whole = m.render(["mix/level"], now=10.0)
+        part = m.render(["mix/level"], now=10.0, since=m.etag(now=9.8))
+        for key, levels in part.items():
+            self.assertEqual(levels, whole[key])  # the same frame whichever request it comes in
+
+    def test_nothing_newer_is_no_frames_but_the_other_arrays_still_come(self):
+        m = meters("demo")
+        now = 10.0
+        out = m.render(["mix/level", "mix/comp"], now=now, since=m.etag(now=now))
+        self.assertEqual(self.keys(out), [])
+        self.assertIn("mix/comp/gain", out)
+
+    def test_a_long_gap_gets_the_whole_ring_again(self):
+        m = meters("demo")
+        out = m.render(["mix/level"], now=20.0, since=m.etag(now=10.0))
+        self.assertEqual(len(self.keys(out)), 15)
+
+    def test_ext_input_is_sent_when_it_has_changed_and_not_when_it_has_not(self):
+        m = meters("tone", 0.5)  # a steady tone: nothing changes
+        steady = m.render(["ext/input"], now=10.0, since=m.etag(now=9.5))
+        self.assertNotIn("ext/input", steady)
+        self.assertIn("ext/input", m.render(["ext/input"], now=10.0))  # without an ETag it always comes
+        m.mode = "demo"  # music: it moves
+        moving = m.render(["ext/input"], now=10.0, since=m.etag(now=9.5))
+        self.assertIn("ext/input", moving)
+
+
+class DeltaHttpTests(tornado.testing.AsyncHTTPTestCase):
+    def get_app(self):
+        server.setupDatastore(profile="studio-1248")
+        return server.make_app()
+
+    def test_the_etag_header_selects_the_frames(self):
+        self.fetch("/admin/demo", method="POST", body=json.dumps({"action": "start"}))
+        self.io_loop.run_sync(lambda: asyncio.sleep(1.1))  # the ring has a second's frames in it
+        first = self.fetch("/meters?meters=mix/level")
+        etag = first.headers["ETag"]
+        self.assertEqual(len(json.loads(first.body)), 15)
+        self.io_loop.run_sync(lambda: asyncio.sleep(0.25))
+        later = self.fetch("/meters?meters=mix/level", headers={"If-None-Match": etag})
+        frames = json.loads(later.body)
+        self.assertTrue(1 <= len(frames) <= 8, len(frames))
+        self.assertGreater(int(later.headers["ETag"]), int(etag))

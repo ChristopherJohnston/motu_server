@@ -177,8 +177,19 @@ class Meters:
         now = self.clock() if now is None else now
         return int((now - self._start) * ETAG_RATE) + 1000
 
-    def render(self, groups: list[str], now: Optional[float] = None) -> dict[str, list[int]]:
-        """The json for a request: only the groups asked for, each key an array of integers."""
+    def frame_etag(self, frame: int) -> int:
+        """The meter clock when frame number `frame` was written."""
+        return int(frame / SLOT_RATE * ETAG_RATE) + 1000
+
+    def render(
+        self, groups: list[str], now: Optional[float] = None, since: Optional[int] = None
+    ) -> dict[str, list[int]]:
+        """
+        The json for a request: only the groups asked for, each key an array of integers. With `since` (the ETag the client
+        last had, from If-None-Match) mix/level has only the frames written after it, and ext/input only if it has changed;
+        without it the whole ring (the last 15 frames) and ext/input. Frames are in the order they were written, oldest
+        first, so the last key is the newest. A frame is a mix/level/<n> key, n being its place in the ring of 15.
+        """
         now = self.clock() if now is None else now
         t = now - self._start
         out: dict[str, list[int]] = {}
@@ -188,15 +199,17 @@ class Meters:
         # mix/level truncates (0 dBFS read 999, -20 dBFS read 99) and is not clipped, the mixer having headroom
         round_input = lambda values: [max(0, min(INPUT_SCALE, int(a * INPUT_SCALE + 0.5))) for a in values]  # noqa: E731
         truncate_level = lambda values: [max(0, min(LEVEL_MAX, int(a * LEVEL_SCALE + 1e-9))) for a in values]  # noqa: E731
-        if "ext/input" in wanted:
-            out["ext/input"] = round_input(self._levels(t)[0])
         if "mix/level" in wanted:
             newest = int(t * SLOT_RATE)
-            for slot in range(SLOTS):
-                age = (newest - slot) % SLOTS  # slots behind the newest
-                at = max(0.0, (newest - age) / SLOT_RATE)
-                out[f"mix/level/{slot}"] = truncate_level(self._levels(at)[1])
+            frames = [n for n in range(max(0, newest - SLOTS + 1), newest + 1) if since is None or self.frame_etag(n) > since]
+            for n in frames:
+                out[f"mix/level/{n % SLOTS}"] = truncate_level(self._levels(n / SLOT_RATE)[1])
         count = banks.get(POST_FX, 0)
+        if "ext/input" in wanted:
+            current = round_input(self._levels(t)[0])
+            before = round_input(self._levels(max(0.0, (since - 1000) / ETAG_RATE))[0]) if since is not None else None
+            if before is None or before != current:  # the device sends it when it has changed
+                out["ext/input"] = current
         if "mix/comp" in wanted:
             out["mix/comp/gain"] = [LEVEL_SCALE] * count
             out["mix/comp/level"] = [0] * count

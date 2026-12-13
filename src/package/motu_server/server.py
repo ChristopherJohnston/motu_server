@@ -94,7 +94,11 @@ class MetersHandler(tornado.web.RequestHandler):
         if any(group not in KNOWN_GROUPS for group in groups):
             await asyncio.sleep(UNKNOWN_GROUP_HOLD)
         self.set_header("ETag", str(meters.etag()))
-        self.write(json.dumps(meters.render(groups)) if groups else "")
+        try:
+            since = int(self.request.headers.get("If-None-Match", ""))
+        except ValueError:
+            since = None
+        self.write(json.dumps(meters.render(groups, since=since)) if groups else "")
 
 
 class DatastoreHandler(tornado.web.RequestHandler):
