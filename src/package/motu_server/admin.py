@@ -115,6 +115,13 @@ class MetersAdminHandler(AdminHandler):
             meters.mode = body["mode"]
         if "level" in body:
             meters.tone_level = max(0.0, min(1.0, float(body["level"])))
+        if "dbu" in body:
+            meters.tone_dbu = None if body["dbu"] is None else float(body["dbu"])
+        if "inputs" in body:
+            parsed = [re.fullmatch(r"(\d+):(\d+)", str(item)) for item in body["inputs"]]
+            if not all(parsed):
+                return self.reply({"error": 'inputs are "bank:channel" strings, e.g. ["2:0", "2:1"]'}, 400)
+            meters.tone_inputs = [(int(m.group(1)), int(m.group(2))) for m in parsed if m]
         self.reply(meters.status())
 
 
