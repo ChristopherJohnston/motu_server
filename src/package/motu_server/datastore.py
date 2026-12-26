@@ -108,6 +108,10 @@ class Datastore:
         self.changes: deque[Change] = deque(maxlen=HISTORY_LIMIT)
         self._floor = 0  # eTags below this predate a replace(): clients holding one get everything again
 
+        # Count the writes, and the times the set of paths changed, so that what is worked out from the values can be kept until then.
+        self.revision = 0
+        self.layout_revision = 0
+
         self._data: dict[str, Any] = {}
 
         if initial_state:
@@ -239,7 +243,11 @@ class Datastore:
             updates = self._expand_updates(base_path, values)
             if self.model is not None:
                 updates = self.model.process(self._data, updates)
+            paths = len(self._data)
             self._data.update(updates)
+            self.revision += 1
+            if len(self._data) != paths:  # paths are only ever added, except by replace()
+                self.layout_revision += 1
             etag = await self.etag.increment(client_id)
             self.changes.append(Change(etag, client_id, updates))
 
@@ -250,6 +258,8 @@ class Datastore:
         """
         async with self.datastoreLock:
             self._data = self._flatten_tree(state)
+            self.revision += 1
+            self.layout_revision += 1
             self.model = model
             self.changes.clear()
             self._floor = await self.etag.increment(None)
