@@ -21,6 +21,11 @@ def meters(mode="silent", level=0.5, now=10.0, **state):
     return m
 
 
+def put(m, path, value):
+    """Change a value the way a client does."""
+    asyncio.run(m.store.write("", {path: value}))
+
+
 ALL = ["mix/level", "mix/comp", "mix/gate", "mix/leveler", "ext/input"]
 
 
@@ -59,12 +64,12 @@ class MeterTests(unittest.TestCase):
         self.assertEqual(main(), monitor())
         before = main()
         # the tone is on channels 3 and 4 (patched from Computer 1 and 2)
-        m.store._data["mix/chan/2/matrix/mute"] = 1
-        m.store._data["mix/chan/3/matrix/mute"] = 1
+        put(m, "mix/chan/2/matrix/mute", 1)
+        put(m, "mix/chan/3/matrix/mute", 1)
         self.assertEqual(main(), [0, 0])
-        m.store._data["mix/chan/2/matrix/mute"] = 0
-        m.store._data["mix/chan/3/matrix/mute"] = 0
-        m.store._data["mix/chan/2/matrix/fader"] = 0.05
+        put(m, "mix/chan/2/matrix/mute", 0)
+        put(m, "mix/chan/3/matrix/mute", 0)
+        put(m, "mix/chan/2/matrix/fader", 0.05)
         self.assertLess(main()[0], before[0])
 
     def test_aux_sends_show_on_the_aux_entries(self):
@@ -149,7 +154,7 @@ class AnalogChainTests(unittest.TestCase):
         m = meters("tone", 0.5, **{"ext/ibank/0/ch/0/trim": 30, "ext/ibank/0/ch/0/pad": 0})
         m.tone_inputs, m.tone_dbu = [(0, 0)], -30.0  # 0 dBFS is 4 - 30 = -26 dBu: this is -4 dBFS
         self.assertAlmostEqual(m.render(["ext/input"], now=5.0)["ext/input"][0], 255 * 10 ** (-4 / 20), delta=0.6)
-        m.store._data["ext/ibank/0/ch/0/pad"] = 1  # the pad takes 20 dB off what is read: 0 dBFS is now -6 dBu
+        put(m, "ext/ibank/0/ch/0/pad", 1)  # the pad takes 20 dB off what is read: 0 dBFS is now -6 dBu
         self.assertAlmostEqual(m.render(["ext/input"], now=5.0)["ext/input"][0], 255 * 10 ** (-24 / 20), delta=0.6)
 
     def test_the_trim_moves_the_input_the_channel_and_the_main_together(self):
@@ -175,7 +180,7 @@ class AnalogChainTests(unittest.TestCase):
     def test_a_digital_tone_is_the_same_whatever_the_trim(self):
         m = meters("tone", 0.5)
         before = m.render(["ext/input"], now=5.0)["ext/input"][16]
-        m.store._data["ext/ibank/2/ch/0/trim"] = 12
+        put(m, "ext/ibank/2/ch/0/trim", 12)
         self.assertEqual(m.render(["ext/input"], now=5.0)["ext/input"][16], before)
 
     def test_ext_input_rounds_and_mix_level_truncates(self):
@@ -229,8 +234,8 @@ class BusFaderTests(unittest.TestCase):
         read = lambda: m.render(["mix/level"], now=5.0)["mix/level/0"]  # noqa: E731
         before = read()
         self.assertEqual(before[58], 250)  # aux 4: the channel's 1.0 x 0.5 (fader) x 0.5 (send) = 0.25
-        m.store._data["mix/aux/4/matrix/fader"] = 0.1
-        m.store._data["mix/main/0/matrix/fader"] = 0.1
+        put(m, "mix/aux/4/matrix/fader", 0.1)
+        put(m, "mix/main/0/matrix/fader", 0.1)
         self.assertEqual(read(), before)  # neither bus fader moves a thing
 
 
@@ -302,3 +307,52 @@ class DeltaHttpTests(tornado.testing.AsyncHTTPTestCase):
         frames = json.loads(later.body)
         self.assertTrue(1 <= len(frames) <= 8, len(frames))
         self.assertGreater(int(later.headers["ETag"]), int(etag))
+
+
+class SharedWorkTests(unittest.TestCase):
+    """Many clients poll the meters many times a second, so a frame is worked out once and shared."""
+
+    def counting(self, mode="demo"):
+        m = meters(mode)
+        calls = []
+        levels = m._levels
+        m._levels = lambda t: calls.append(t) or levels(t)
+        return m, calls
+
+    def test_a_second_client_costs_nothing(self):
+        m, calls = self.counting()
+        first = m.render(["mix/level", "ext/input"], now=10.0)
+        worked = len(calls)
+        self.assertEqual(m.render(["mix/level", "ext/input"], now=10.0), first)
+        self.assertEqual(len(calls), worked)
+
+    def test_the_next_poll_works_out_only_what_is_new(self):
+        m, calls = self.counting()
+        m.render(["mix/level", "ext/input"], now=10.0)
+        calls.clear()
+        out = m.render(["mix/level", "ext/input"], now=10.125, since=m.etag(now=10.0))
+        frames = [k for k in out if k.startswith("mix/level")]
+        self.assertEqual(len(calls), len(frames) + 1)
+
+    def test_a_change_to_a_value_or_to_what_plays_is_seen_at_once(self):
+        m, _ = self.counting("tone")
+        before = m.render(["mix/level", "ext/input"], now=10.0)
+        m.tone_level = 0.1
+        quieter = m.render(["mix/level", "ext/input"], now=10.0)
+        self.assertLess(max(quieter["ext/input"]), max(before["ext/input"]))
+        put(m, "mix/chan/2/matrix/mute", 1)
+        put(m, "mix/chan/3/matrix/mute", 1)
+        self.assertEqual(m.render(["mix/level"], now=10.0)["mix/level/5"][52:54], [0, 0])
+
+    def test_another_interface_has_its_own_banks(self):
+        m = meters("silent")
+        self.assertEqual(len(m.render(["ext/input"], now=1.0)["ext/input"]), 176)
+        asyncio.run(m.store.replace({"ext/ibank/0/calcCh": 8}))
+        self.assertEqual(len(m.render(["ext/input"], now=1.0)["ext/input"]), 8)
+
+    def test_only_so_much_is_remembered(self):
+        m = meters("silent")
+        for i in range(3000):
+            m.render(["mix/level", "ext/input"], now=10.0 + i / 20)
+        self.assertLessEqual(len(m._frames), 15)
+        self.assertLessEqual(len(m._sent_inputs), 1000)

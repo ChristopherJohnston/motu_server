@@ -27,10 +27,12 @@ import math
 import random
 import re
 import time
+from functools import lru_cache
 from typing import Any, Callable, Optional
 
 from motu_server.datastore import Datastore
 
+BANK_KEY = re.compile(r"^ext/(ibank|obank)/(\d+)/(?:calcCh|name)$")
 SLOTS = 15
 SLOT_RATE = 15.5  # new slots a second
 ETAG_RATE = 85.3  # the meter clock's ticks a second
@@ -43,7 +45,15 @@ MODES = (SILENT, TONE, DEMO)
 COMPUTER = 6
 POST_FX, REVERB, GROUP, MAIN, AUX, MONITOR = 23, 24, 25, 26, 27, 28  # the mixer's own input banks
 MIX_ORDER = (POST_FX, REVERB, GROUP, MAIN, AUX, MONITOR)
+INPUTS_KEPT = 1000  # how many past ext/input arrays are remembered, by meter clock (about 12 seconds of them)
 KNOWN_GROUPS = frozenset({"ext/input", "mix/level", "mix/comp", "mix/gate", "mix/leveler"})
+
+
+@lru_cache(maxsize=1024)
+def _character(seed: int) -> tuple[float, float, float, float]:
+    """The rates and phases of the made-up music on one input."""
+    rng = random.Random(seed)
+    return rng.uniform(0.15, 0.6), rng.uniform(1.5, 4.0), rng.uniform(0, 6.3), rng.uniform(0, 6.3)
 
 
 class Meters:
@@ -56,12 +66,37 @@ class Meters:
         self.tone_inputs: list[tuple[int, int]] = [(COMPUTER, 0), (COMPUTER, 1)]  # (bank, channel), as played by the computer
         self.seed = seed
         self._start = clock()
+        # Several clients poll these many times a second, so each thing is worked out once: which banks there are until the
+        # set of paths changes, and a frame until a value or what is playing changes.
+        self._layout: tuple[int, list[int], list[int]] = (-1, [], [])
+        self._frames_for: Any = None
+        self._frames: dict[int, list[int]] = {}
+        self._now_input: Optional[tuple[int, list[int]]] = None
+        self._sent_inputs: dict[int, list[int]] = {}  # ext/input as it was at a tick of the meter clock
+
+    def _bank_numbers(self) -> tuple[list[int], list[int]]:
+        """The (input banks, output banks) there are. This looks at every path, of which there are thousands."""
+        if self._layout[0] != self.store.layout_revision:
+            found: tuple[set[int], set[int]] = (set(), set())
+            for key in self.store.keys():
+                if m := BANK_KEY.match(key):
+                    found[0 if m.group(1) == "ibank" else 1].add(int(m.group(2)))
+            self._layout = (self.store.layout_revision, sorted(found[0]), sorted(found[1]))
+        return self._layout[1], self._layout[2]
+
+    def _forget_if_changed(self) -> None:
+        """Drop what was worked out if a value in the datastore, or what is playing, is no longer what it was worked out from."""
+        current = (self.store.revision, self.mode, self.tone_level, self.tone_dbu, tuple(self.tone_inputs), self.seed)
+        if current != self._frames_for:
+            self._frames_for = current
+            self._frames.clear()
+            self._now_input = None
 
     # ---------------------------------------------------------------- layout
     def banks(self) -> list[tuple[int, int]]:
         """(bank, channels in use) for every input bank, in order."""
-        banks = sorted({int(m.group(1)) for k in self.store.keys() if (m := re.match(r"^ext/ibank/(\d+)/calcCh$", k))})
-        return [(b, int(self.store.value(f"ext/ibank/{b}/calcCh", 0))) for b in banks]
+        counts = ((b, self.store.value(f"ext/ibank/{b}/calcCh")) for b in self._bank_numbers()[0])
+        return [(b, int(count)) for b, count in counts if count is not None]
 
     def status(self) -> dict[str, Any]:
         return {
@@ -91,8 +126,7 @@ class Meters:
     @staticmethod
     def _envelope(seed: int, t: float) -> float:
         """A music-like swell with faster hits on it, 0 to 1."""
-        rng = random.Random(seed)
-        f1, f2, p1, p2 = rng.uniform(0.15, 0.6), rng.uniform(1.5, 4.0), rng.uniform(0, 6.3), rng.uniform(0, 6.3)
+        f1, f2, p1, p2 = _character(seed)
         return (0.3 + 0.7 * abs(math.sin(math.tau * f1 * t + p1))) * (0.55 + 0.45 * abs(math.sin(math.tau * f2 * t + p2)))
 
     def _input_level(self, bank: int, channel: int, t: float) -> float:
@@ -116,11 +150,7 @@ class Meters:
 
     def _mix_in(self) -> Optional[int]:
         """The output bank the mixer's channels take their inputs from (named Mix In)."""
-        for key in self.store.keys():
-            m = re.match(r"^ext/obank/(\d+)/name$", key)
-            if m and self.store.value(key) == "Mix In":
-                return int(m.group(1))
-        return None
+        return next((b for b in self._bank_numbers()[1] if self.store.value(f"ext/obank/{b}/name") == "Mix In"), None)
 
     def _channel_input(self, mix_in: Optional[int], n: int) -> Optional[tuple[int, int]]:
         """The (bank, channel) mixer channel n is patched from."""
@@ -192,6 +222,8 @@ class Meters:
         """
         now = self.clock() if now is None else now
         t = now - self._start
+        tick = self.etag(now)
+        self._forget_if_changed()
         out: dict[str, list[int]] = {}
         wanted = set(groups)
         banks = dict(self.banks())
@@ -203,11 +235,22 @@ class Meters:
             newest = int(t * SLOT_RATE)
             frames = [n for n in range(max(0, newest - SLOTS + 1), newest + 1) if since is None or self.frame_etag(n) > since]
             for n in frames:
-                out[f"mix/level/{n % SLOTS}"] = truncate_level(self._levels(n / SLOT_RATE)[1])
+                if n not in self._frames:
+                    self._frames[n] = truncate_level(self._levels(n / SLOT_RATE)[1])
+                out[f"mix/level/{n % SLOTS}"] = self._frames[n]
+            for n in [n for n in self._frames if n <= newest - SLOTS]:  # overwritten in the ring
+                del self._frames[n]
         count = banks.get(POST_FX, 0)
         if "ext/input" in wanted:
-            current = round_input(self._levels(t)[0])
-            before = round_input(self._levels(max(0.0, (since - 1000) / ETAG_RATE))[0]) if since is not None else None
+            if self._now_input is None or self._now_input[0] != tick:
+                self._now_input = (tick, round_input(self._levels(t)[0]))
+            current = self._now_input[1]
+            before = self._sent_inputs.get(since) if since is not None else None
+            if before is None and since is not None:  # from longer ago than is remembered
+                before = round_input(self._levels(max(0.0, (since - 1000) / ETAG_RATE))[0])
+            self._sent_inputs[tick] = current
+            while len(self._sent_inputs) > INPUTS_KEPT:
+                del self._sent_inputs[next(iter(self._sent_inputs))]
             if before is None or before != current:  # the device sends it when it has changed
                 out["ext/input"] = current
         if "mix/comp" in wanted:
